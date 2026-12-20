@@ -20,6 +20,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
+import com.google.firebase.messaging.FirebaseMessaging
 import java.util.Calendar
 
 class PrayerNotificationModule(private val reactContext: ReactApplicationContext) :
@@ -239,6 +240,30 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
     }
 
     override fun getName(): String = "PrayerNotification"
+
+    @ReactMethod
+    fun getFcmToken(promise: Promise) {
+        try {
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (task.isSuccessful && !task.result.isNullOrEmpty()) {
+                    val token = task.result
+                    reactContext.applicationContext
+                        .getSharedPreferences("noor_alarms", Context.MODE_PRIVATE)
+                        .edit()
+                        .putString("fcmToken", token)
+                        .apply()
+                    promise.resolve(token)
+                } else {
+                    val cached = reactContext.applicationContext
+                        .getSharedPreferences("noor_alarms", Context.MODE_PRIVATE)
+                        .getString("fcmToken", null)
+                    promise.resolve(cached)
+                }
+            }
+        } catch (e: Exception) {
+            promise.resolve(null)
+        }
+    }
 
     @ReactMethod
     fun configureNotificationPreferences(config: ReadableMap) {

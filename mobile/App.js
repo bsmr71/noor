@@ -41,6 +41,7 @@ import {
   triggerAdzanNotification,
   scheduleNativePrayerAlarms,
   configureNativeNotificationPrefs,
+  getNativeFcmToken,
   stopNativeAdzanAudio,
   cancelPrayerCountdownNotification,
 } from './src/services/notificationService';
@@ -360,18 +361,27 @@ export default function App() {
 
   useEffect(() => {
     if (!deviceId) return;
-    mobileApiClient
-      .registerNotificationDevice(
-        {
-          device_id: deviceId,
-          platform: Platform.OS,
-          role: userProfile?.role || 'jamaah',
-          city: currentCity?.name || 'Jakarta',
-          app_version: '1.0.5',
-        },
-        userProfile?.token || null
-      )
-      .catch(() => {});
+    let active = true;
+    (async () => {
+      const fcmToken = await getNativeFcmToken();
+      if (!active) return;
+      mobileApiClient
+        .registerNotificationDevice(
+          {
+            device_id: deviceId,
+            fcm_token: fcmToken || null,
+            platform: Platform.OS,
+            role: userProfile?.role || 'jamaah',
+            city: currentCity?.name || 'Jakarta',
+            app_version: '1.0.5',
+          },
+          userProfile?.token || null
+        )
+        .catch(() => {});
+    })();
+    return () => {
+      active = false;
+    };
   }, [deviceId, userProfile?.role, userProfile?.token, currentCity?.name]);
 
   const handleToggleStatusBarCountdown = (val) => {

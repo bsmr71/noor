@@ -232,6 +232,19 @@ export function openAutoStartSettings() {
 }
 
 /**
+ * Mengambil token FCM (Firebase Cloud Messaging) native Android
+ */
+export async function getNativeFcmToken() {
+  if (!PrayerNotification?.getFcmToken) return null;
+  try {
+    return await PrayerNotification.getFcmToken();
+  } catch (err) {
+    console.warn('Gagal mengambil token FCM:', err);
+    return null;
+  }
+}
+
+/**
  * Menghentikan audio adzan native yang sedang berbunyi
  */
 export function stopNativeAdzanAudio() {
