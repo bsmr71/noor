@@ -42,7 +42,8 @@ class PrayerForegroundService : Service() {
         private const val API_BASE_URL = "https://noor.bsmrlab.com/api/v1"
         private const val MOBILE_APP_ID = "com.noor.islamicapp"
         private const val MOBILE_APP_SECRET = "noor_mobile_hmac_9f8e7d6c5b4a39281726354453627180_prod_v1"
-        private const val BROADCAST_POLL_INTERVAL_MS = 15 * 60 * 1000L // 15 minutes
+        private const val BOOTSTRAP_FALLBACK_SECRET = "change_me_to_long_random_hmac_secret_in_production"
+        private const val BROADCAST_POLL_INTERVAL_MS = 3 * 60 * 1000L // 3 minutes
 
         private var activePlayer: MediaPlayer? = null
         private var wakeLock: PowerManager.WakeLock? = null
@@ -220,7 +221,7 @@ class PrayerForegroundService : Service() {
                 val notif = buildCountdownNotification()
                 promoteForeground(notif, isPlayingMedia = activePlayer != null)
                 handler.removeCallbacks(periodicRefresh)
-                handler.postDelayed(periodicRefresh, 60_000L)
+                handler.postDelayed(periodicRefresh, 5_000L)
             }
         }
 
@@ -417,30 +418,15 @@ class PrayerForegroundService : Service() {
 
                 val endpointPath = "/notifications/pending"
                 val query = "since_id=$lastId&role=${URLEncoder.encode(role, "UTF-8")}&city=${URLEncoder.encode(city, "UTF-8")}&device_id=${URLEncoder.encode(deviceId, "UTF-8")}"
-                val url = URL("$API_BASE_URL$endpointPath?$query")
+                val targetUrl = "$API_BASE_URL$endpointPath?$query"
 
-                val timestamp = (System.currentTimeMillis() / 1000L).toString()
-                val nonce = UUID.randomUUID().toString().replace("-", "").take(16)
-                val canonical = "$MOBILE_APP_ID|android|$timestamp|$nonce|GET|$endpointPath"
-                val signature = hmacSha256(canonical, MOBILE_APP_SECRET)
-
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    setRequestProperty("Accept", "application/json")
-                    setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.6 (Android)")
-                    setRequestProperty("X-Noor-Client", "noor-mobile-native")
-                    setRequestProperty("X-Noor-Platform", "android")
-                    setRequestProperty("X-Noor-App-Id", MOBILE_APP_ID)
-                    setRequestProperty("X-Noor-Timestamp", timestamp)
-                    setRequestProperty("X-Noor-Nonce", nonce)
-                    setRequestProperty("X-Noor-Signature", signature)
+                var bodyText = executeSignedGet(targetUrl, endpointPath, MOBILE_APP_SECRET)
+                if (bodyText == null) {
+                    bodyText = executeSignedGet(targetUrl, endpointPath, BOOTSTRAP_FALLBACK_SECRET)
                 }
 
-                if (conn.responseCode == 200) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
+                if (bodyText != null) {
+                    val json = JSONObject(bodyText)
                     val list = json.optJSONArray("notifications")
                     var maxId = lastId
 
@@ -463,11 +449,44 @@ class PrayerForegroundService : Service() {
                         prefs.edit().putLong("lastBroadcastId", maxId).apply()
                     }
                 }
-                conn.disconnect()
             } catch (e: Exception) {
                 // Silent ignore when offline
             }
         }.start()
+    }
+
+    private fun executeSignedGet(targetUrl: String, endpointPath: String, secret: String): String? {
+        return try {
+            val timestamp = (System.currentTimeMillis() / 1000L).toString()
+            val nonce = UUID.randomUUID().toString().replace("-", "").take(16)
+            val canonical = "$MOBILE_APP_ID|android|$timestamp|$nonce|GET|$endpointPath"
+            val signature = hmacSha256(canonical, secret)
+
+            val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.6 (Android)")
+                setRequestProperty("X-Noor-Client", "noor-mobile-native")
+                setRequestProperty("X-Noor-Platform", "android")
+                setRequestProperty("X-Noor-App-Id", MOBILE_APP_ID)
+                setRequestProperty("X-Noor-Timestamp", timestamp)
+                setRequestProperty("X-Noor-Nonce", nonce)
+                setRequestProperty("X-Noor-Signature", signature)
+            }
+
+            val code = conn.responseCode
+            val result = if (code == 200) {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } else {
+                null
+            }
+            conn.disconnect()
+            result
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun hmacSha256(data: String, secret: String): String {
