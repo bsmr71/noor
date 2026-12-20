@@ -429,7 +429,7 @@ class PrayerForegroundService : Service() {
                     connectTimeout = 8000
                     readTimeout = 8000
                     setRequestProperty("Accept", "application/json")
-                    setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.5 (Android)")
+                    setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.6 (Android)")
                     setRequestProperty("X-Noor-Client", "noor-mobile-native")
                     setRequestProperty("X-Noor-Platform", "android")
                     setRequestProperty("X-Noor-App-Id", MOBILE_APP_ID)

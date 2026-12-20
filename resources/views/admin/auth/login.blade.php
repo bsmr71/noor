@@ -101,7 +101,7 @@
 
                 <!-- Email Input -->
                 <div>
-                    <label for="email" class="block text-xs font-bold text-primary mb-1">Alamat Email Admin</label>
+                    <label for="email" class="block text-xs font-bold text-primary mb-1.5">Alamat Email Admin <span class="text-rose-500">*</span></label>
                     <div class="relative flex items-center">
                         <span
                             class="material-symbols-outlined text-[18px] text-outline absolute left-3 pointer-events-none">mail</span>
@@ -114,14 +114,17 @@
                             autofocus
                             autocomplete="email"
                             placeholder="Masukkan email administrator"
-                            class="w-full h-11 pl-10 pr-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium" />
+                            class="w-full h-11 pl-10 pr-3 rounded-xl bg-surface-container-low border {{ $errors->has('email') ? 'border-rose-500 ring-1 ring-rose-500' : 'border-surface-container-high' }} text-xs sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium" />
                     </div>
+                    @error('email')
+                        <p class="mt-1 text-[11px] font-semibold text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <!-- Password Input -->
                 <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label for="password" class="block text-xs font-bold text-primary">Kata Sandi</label>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="password" class="block text-xs font-bold text-primary">Kata Sandi <span class="text-rose-500">*</span></label>
                     </div>
                     <div class="relative flex items-center">
                         <span
@@ -133,12 +136,15 @@
                             required
                             autocomplete="current-password"
                             placeholder="••••••••"
-                            class="w-full h-11 pl-10 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high text-xs sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium" />
+                            class="w-full h-11 pl-10 pr-10 rounded-xl bg-surface-container-low border {{ $errors->has('password') ? 'border-rose-500 ring-1 ring-rose-500' : 'border-surface-container-high' }} text-xs sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium" />
                         <button type="button" onclick="togglePasswordVisibility()"
                             class="absolute right-3 text-outline hover:text-primary transition-colors cursor-pointer">
                             <span id="eyeIcon" class="material-symbols-outlined text-[18px]">visibility</span>
                         </button>
                     </div>
+                    @error('password')
+                        <p class="mt-1 text-[11px] font-semibold text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <!-- Remember Me & Info -->

@@ -92,17 +92,23 @@
                         </div>
 
                         <div>
-                            <label for="title" class="block text-xs font-bold text-primary mb-1">Judul Notifikasi</label>
+                            <label for="title" class="block text-xs font-bold text-primary mb-1.5">Judul Notifikasi <span class="text-rose-500">*</span></label>
                             <input id="title" name="title" type="text" value="{{ old('title') }}" required maxlength="140"
                                 placeholder="Contoh: Kajian Subuh Ahad Bersama Ustadz..."
-                                class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary" />
+                                class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border {{ $errors->has('title') ? 'border-rose-500 ring-1 ring-rose-500' : 'border-surface-container-high' }} text-sm text-on-surface focus:outline-none focus:border-primary" />
+                            @error('title')
+                                <p class="mt-1 text-[11px] font-semibold text-rose-600">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <div>
-                            <label for="body" class="block text-xs font-bold text-primary mb-1">Isi Pesan</label>
+                            <label for="body" class="block text-xs font-bold text-primary mb-1.5">Isi Pesan <span class="text-rose-500">*</span></label>
                             <textarea id="body" name="body" rows="4" required maxlength="1000"
                                 placeholder="Tulis pesan singkat dan jelas untuk jamaah..."
-                                class="w-full p-3 rounded-xl bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary">{{ old('body') }}</textarea>
+                                class="w-full p-3.5 rounded-xl bg-surface-container-low border {{ $errors->has('body') ? 'border-rose-500 ring-1 ring-rose-500' : 'border-surface-container-high' }} text-sm text-on-surface focus:outline-none focus:border-primary">{{ old('body') }}</textarea>
+                            @error('body')
+                                <p class="mt-1 text-[11px] font-semibold text-rose-600">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <div>

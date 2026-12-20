@@ -35,8 +35,8 @@ class AppReleaseController extends Controller
         $fileSizeMb = $apkExists ? number_format(filesize($apkPath) / 1048576, 1) : null;
 
         return [
-            'version' => (string) AppSetting::get('app_release_version', '1.0.5'),
-            'version_code' => (int) AppSetting::get('app_release_version_code', 5),
+            'version' => (string) AppSetting::get('app_release_version', '1.0.6'),
+            'version_code' => (int) AppSetting::get('app_release_version_code', 6),
             'changelog' => (string) AppSetting::get(
                 'app_release_changelog',
                 "• Notifikasi Adzan persisten (Foreground Service + AlarmManager anti-Doze)\n• Pengaturan mode notifikasi per waktu sholat & pengingat pra-adzan\n• Dukungan Push Notification FCM v1 & Pengumuman Kajian\n• Audio adzan murni tanpa watermark & bisa diunduh offline\n• Jadwal sholat akurat standar Kemenag RI (Bimas Islam)"
@@ -170,11 +170,13 @@ class AppReleaseController extends Controller
             'chunk_index' => ['required', 'integer', 'min:0'],
             'total_chunks' => ['required', 'integer', 'min:1', 'max:500'],
             'chunk' => ['required', 'file', 'max:5120'],
+            'defer_assemble' => ['nullable', 'boolean'],
         ]);
 
         $uploadId = $validated['upload_id'];
         $chunkIndex = (int) $validated['chunk_index'];
         $totalChunks = (int) $validated['total_chunks'];
+        $deferAssemble = $request->boolean('defer_assemble');
 
         $chunkDir = storage_path("app/apk_chunks/{$uploadId}");
         if (! is_dir($chunkDir)) {
@@ -183,7 +185,7 @@ class AppReleaseController extends Controller
 
         $request->file('chunk')->move($chunkDir, "part_{$chunkIndex}");
 
-        if ($chunkIndex + 1 < $totalChunks) {
+        if ($deferAssemble || $chunkIndex + 1 < $totalChunks) {
             return response()->json([
                 'status' => 'chunk_received',
                 'chunk_index' => $chunkIndex,
@@ -191,7 +193,22 @@ class AppReleaseController extends Controller
             ]);
         }
 
-        // Assemble all chunks into public/Noor.apk atomically
+        return $this->assembleChunks($uploadId, $totalChunks);
+    }
+
+    public function finalizeUpload(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'upload_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,64}$/'],
+            'total_chunks' => ['required', 'integer', 'min:1', 'max:500'],
+        ]);
+
+        return $this->assembleChunks($validated['upload_id'], (int) $validated['total_chunks']);
+    }
+
+    private function assembleChunks(string $uploadId, int $totalChunks): JsonResponse
+    {
+        $chunkDir = storage_path("app/apk_chunks/{$uploadId}");
         $tempTarget = public_path("Noor.apk.tmp.{$uploadId}");
         $finalTarget = public_path('Noor.apk');
 

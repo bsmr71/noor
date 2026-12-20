@@ -32,24 +32,41 @@ export default function AuthScreen({ onLoginSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: '' } : prev));
+  };
 
   const handleSubmit = async () => {
     setErrorMsg('');
+    const errors = {};
+    const trimmedEmail = email.trim();
+    const trimmedName = name.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!email || !password || (!isLogin && !name)) {
-      setErrorMsg('Mohon lengkapi seluruh kolom formulir.');
-      return;
+    if (!isLogin && trimmedName.length < 2) {
+      errors.name = 'Nama lengkap minimal 2 karakter.';
     }
-
-    if (!isLogin && password.length < 6) {
-      setErrorMsg('Kata sandi minimal 6 karakter demi keamanan akun Anda.');
-      return;
+    if (!trimmedEmail) {
+      errors.email = 'Alamat email wajib diisi.';
+    } else if (!emailRegex.test(trimmedEmail)) {
+      errors.email = 'Format email tidak valid (contoh: nama@email.com).';
     }
-
+    if (!password) {
+      errors.password = 'Kata sandi wajib diisi.';
+    } else if (password.length < 6) {
+      errors.password = 'Kata sandi minimal 6 karakter.';
+    }
     if (!isLogin && password !== passwordConfirmation) {
-      setErrorMsg('Konfirmasi kata sandi tidak cocok. Silakan ketik ulang.');
+      errors.passwordConfirmation = 'Konfirmasi kata sandi tidak cocok.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
+    setFieldErrors({});
 
     setLoading(true);
 
@@ -193,11 +210,11 @@ export default function AuthScreen({ onLoginSuccess }) {
                   <Text style={styles.inputLabel}>
                     Nama Lengkap <Text style={styles.requiredStar}>*</Text>
                   </Text>
-                  <View style={styles.inputBox}>
+                  <View style={[styles.inputBox, fieldErrors.name && styles.inputBoxError]}>
                     <MaterialCommunityIcons
                       name="account-outline"
                       size={18}
-                      color="#6f7975"
+                      color={fieldErrors.name ? '#dc2626' : '#6f7975'}
                       style={styles.inputIcon}
                     />
                     <TextInput
@@ -205,10 +222,14 @@ export default function AuthScreen({ onLoginSuccess }) {
                       placeholder="Contoh: Muhammad Ilham"
                       placeholderTextColor="#9ca3af"
                       value={name}
-                      onChangeText={setName}
+                      onChangeText={(v) => {
+                        setName(v);
+                        clearFieldError('name');
+                      }}
                       autoCapitalize="words"
                     />
                   </View>
+                  {fieldErrors.name ? <Text style={styles.fieldErrorText}>{fieldErrors.name}</Text> : null}
                 </View>
               )}
 
@@ -217,11 +238,11 @@ export default function AuthScreen({ onLoginSuccess }) {
                 <Text style={styles.inputLabel}>
                   Alamat Email <Text style={styles.requiredStar}>*</Text>
                 </Text>
-                <View style={styles.inputBox}>
+                <View style={[styles.inputBox, fieldErrors.email && styles.inputBoxError]}>
                   <MaterialCommunityIcons
                     name="email-outline"
                     size={18}
-                    color="#6f7975"
+                    color={fieldErrors.email ? '#dc2626' : '#6f7975'}
                     style={styles.inputIcon}
                   />
                   <TextInput
@@ -229,11 +250,15 @@ export default function AuthScreen({ onLoginSuccess }) {
                     placeholder="nama@email.com"
                     placeholderTextColor="#9ca3af"
                     value={email}
-                    onChangeText={setEmail}
+                    onChangeText={(v) => {
+                      setEmail(v);
+                      clearFieldError('email');
+                    }}
                     keyboardType="email-address"
                     autoCapitalize="none"
                   />
                 </View>
+                {fieldErrors.email ? <Text style={styles.fieldErrorText}>{fieldErrors.email}</Text> : null}
               </View>
 
               {/* Password */}
@@ -241,11 +266,11 @@ export default function AuthScreen({ onLoginSuccess }) {
                 <Text style={styles.inputLabel}>
                   Kata Sandi <Text style={styles.requiredStar}>*</Text>
                 </Text>
-                <View style={styles.inputBox}>
+                <View style={[styles.inputBox, fieldErrors.password && styles.inputBoxError]}>
                   <MaterialCommunityIcons
                     name="lock-outline"
                     size={18}
-                    color="#6f7975"
+                    color={fieldErrors.password ? '#dc2626' : '#6f7975'}
                     style={styles.inputIcon}
                   />
                   <TextInput
@@ -253,7 +278,10 @@ export default function AuthScreen({ onLoginSuccess }) {
                     placeholder="Minimal 6 karakter"
                     placeholderTextColor="#9ca3af"
                     value={password}
-                    onChangeText={setPassword}
+                    onChangeText={(v) => {
+                      setPassword(v);
+                      clearFieldError('password');
+                    }}
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
                   />
@@ -269,6 +297,7 @@ export default function AuthScreen({ onLoginSuccess }) {
                     />
                   </TouchableOpacity>
                 </View>
+                {fieldErrors.password ? <Text style={styles.fieldErrorText}>{fieldErrors.password}</Text> : null}
               </View>
 
               {/* If Register: Confirm Password */}
@@ -277,11 +306,11 @@ export default function AuthScreen({ onLoginSuccess }) {
                   <Text style={styles.inputLabel}>
                     Konfirmasi Kata Sandi <Text style={styles.requiredStar}>*</Text>
                   </Text>
-                  <View style={styles.inputBox}>
+                  <View style={[styles.inputBox, fieldErrors.passwordConfirmation && styles.inputBoxError]}>
                     <MaterialCommunityIcons
                       name="shield-check-outline"
                       size={18}
-                      color="#6f7975"
+                      color={fieldErrors.passwordConfirmation ? '#dc2626' : '#6f7975'}
                       style={styles.inputIcon}
                     />
                     <TextInput
@@ -289,11 +318,17 @@ export default function AuthScreen({ onLoginSuccess }) {
                       placeholder="Ulangi kata sandi Anda"
                       placeholderTextColor="#9ca3af"
                       value={passwordConfirmation}
-                      onChangeText={setPasswordConfirmation}
+                      onChangeText={(v) => {
+                        setPasswordConfirmation(v);
+                        clearFieldError('passwordConfirmation');
+                      }}
                       secureTextEntry={!showPassword}
                       autoCapitalize="none"
                     />
                   </View>
+                  {fieldErrors.passwordConfirmation ? (
+                    <Text style={styles.fieldErrorText}>{fieldErrors.passwordConfirmation}</Text>
+                  ) : null}
                 </View>
               )}
 
@@ -738,6 +773,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#059669',
+  },
+  inputBoxError: {
+    borderColor: '#dc2626',
+    backgroundColor: '#fef2f2',
+  },
+  fieldErrorText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#dc2626',
+    marginTop: 4,
+    marginLeft: 2,
   },
 });
 

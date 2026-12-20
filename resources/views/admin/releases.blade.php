@@ -75,27 +75,36 @@
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label for="version" class="block text-xs font-bold text-primary mb-1">Nama Versi (Version Name)</label>
+                        <label for="version" class="block text-xs font-bold text-primary mb-1.5">Nama Versi (Version Name) <span class="text-rose-500">*</span></label>
                         <input id="version" name="version" type="text" value="{{ old('version', $release['version']) }}" required
                             placeholder="Contoh: 1.0.6"
-                            class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary" />
+                            class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border {{ $errors->has('version') ? 'border-rose-500 ring-1 ring-rose-500' : 'border-surface-container-high' }} text-sm text-on-surface focus:outline-none focus:border-primary" />
+                        @error('version')
+                            <p class="mt-1 text-[11px] font-semibold text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
                     <div>
-                        <label for="version_code" class="block text-xs font-bold text-primary mb-1">Build Number (Version Code)</label>
+                        <label for="version_code" class="block text-xs font-bold text-primary mb-1.5">Build Number (Version Code) <span class="text-rose-500">*</span></label>
                         <input id="version_code" name="version_code" type="number" min="1" value="{{ old('version_code', $release['version_code']) }}" required
                             placeholder="Contoh: 6"
-                            class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary" />
+                            class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border {{ $errors->has('version_code') ? 'border-rose-500 ring-1 ring-rose-500' : 'border-surface-container-high' }} text-sm text-on-surface focus:outline-none focus:border-primary" />
+                        @error('version_code')
+                            <p class="mt-1 text-[11px] font-semibold text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
                 <div>
-                    <label for="changelog" class="block text-xs font-bold text-primary mb-1">Catatan Pembaruan (Changelog)</label>
+                    <label for="changelog" class="block text-xs font-bold text-primary mb-1.5">Catatan Pembaruan (Changelog) <span class="text-rose-500">*</span></label>
                     <textarea id="changelog" name="changelog" rows="5" required
-                        class="w-full p-3 rounded-xl bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary">{{ old('changelog', $release['changelog']) }}</textarea>
+                        class="w-full p-3.5 rounded-xl bg-surface-container-low border {{ $errors->has('changelog') ? 'border-rose-500 ring-1 ring-rose-500' : 'border-surface-container-high' }} text-sm text-on-surface focus:outline-none focus:border-primary">{{ old('changelog', $release['changelog']) }}</textarea>
+                    @error('changelog')
+                        <p class="mt-1 text-[11px] font-semibold text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div>
-                    <label for="apk_file" class="block text-xs font-bold text-primary mb-1">Upload File APK Baru (Otomatis Chunk 1.5 MB — Anti Error 413)</label>
+                    <label for="apk_file" class="block text-xs font-bold text-primary mb-1.5">Upload File APK Baru (4x Paralel Chunk 1.5 MB — Cepat &amp; Anti 413)</label>
                     <input id="apk_file" name="apk_file" type="file" accept=".apk"
                         class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface" />
                     <p class="text-[11px] text-outline mt-1">
@@ -197,7 +206,9 @@
             const errorBox = document.getElementById('chunkErrorBox');
 
             const CHUNK_SIZE = Math.floor(1.5 * 1024 * 1024); // 1.5 MB per chunk
+            const CONCURRENCY = 4; // 4 chunk paralel sekaligus (2-3x lebih cepat)
             const UPLOAD_URL = @json(route('admin.releases.upload-chunk'));
+            const FINALIZE_URL = @json(route('admin.releases.finalize-upload'));
             const CSRF_TOKEN = @json(csrf_token());
 
             let isUploading = false;
@@ -208,6 +219,7 @@
                 fd.append('upload_id', uploadId);
                 fd.append('chunk_index', String(chunkIndex));
                 fd.append('total_chunks', String(totalChunks));
+                fd.append('defer_assemble', '1');
                 fd.append('chunk', blob, `chunk_${chunkIndex}.part`);
 
                 try {
@@ -231,57 +243,97 @@
                 }
             }
 
+            async function finalizeChunkUpload(uploadId, totalChunks) {
+                const fd = new FormData();
+                fd.append('_token', CSRF_TOKEN);
+                fd.append('upload_id', uploadId);
+                fd.append('total_chunks', String(totalChunks));
+
+                const res = await fetch(FINALIZE_URL, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: fd,
+                    credentials: 'same-origin',
+                });
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.message || `Finalize gagal (HTTP ${res.status})`);
+                }
+                return await res.json();
+            }
+
             form.addEventListener('submit', async function (e) {
                 const file = fileInput.files && fileInput.files[0];
                 if (!file) {
-                    return; // Tidak ada file baru, langsung submit metadata form
+                    submitBtn.disabled = true;
+                    submitBtnText.textContent = 'Menyimpan Rilis...';
+                    return;
                 }
 
                 e.preventDefault();
                 if (isUploading) return;
+
+                if (!file.name.toLowerCase().endsWith('.apk')) {
+                    errorBox.textContent = 'Format file tidak valid. Harap pilih file berekstensi .apk';
+                    errorBox.classList.remove('hidden');
+                    return;
+                }
 
                 isUploading = true;
                 errorBox.classList.add('hidden');
                 progressCard.classList.remove('hidden');
                 spinner.classList.remove('hidden');
                 submitBtn.disabled = true;
-                submitBtnText.textContent = 'Sedang Mengunggah APK...';
+                submitBtnText.textContent = 'Mengunggah APK (4x Paralel)...';
 
                 const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
                 const totalMb = (file.size / 1048576).toFixed(1);
                 const uploadId = 'apk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
                 const startTime = Date.now();
+                let nextIndex = 0;
+                let completedChunks = 0;
+                let uploadedBytes = 0;
+
+                statusText.textContent = `Mengunggah ${file.name} (${CONCURRENCY} jalur paralel)...`;
 
                 try {
-                    for (let i = 0; i < totalChunks; i++) {
-                        const start = i * CHUNK_SIZE;
-                        const end = Math.min(file.size, start + CHUNK_SIZE);
-                        const blob = file.slice(start, end);
+                    const worker = async () => {
+                        while (true) {
+                            const current = nextIndex++;
+                            if (current >= totalChunks) break;
 
-                        statusText.textContent =
-                            i + 1 === totalChunks
-                                ? 'Menggabungkan file APK di server...'
-                                : `Mengunggah ${file.name}...`;
+                            const start = current * CHUNK_SIZE;
+                            const end = Math.min(file.size, start + CHUNK_SIZE);
+                            const blob = file.slice(start, end);
 
-                        await uploadSingleChunk(uploadId, i, totalChunks, blob);
+                            await uploadSingleChunk(uploadId, current, totalChunks, blob);
 
-                        const uploadedBytes = end;
-                        const pct = Math.min(100, Math.round((uploadedBytes / file.size) * 100));
-                        const uploadedMb = (uploadedBytes / 1048576).toFixed(1);
-                        const elapsedSec = Math.max(0.2, (Date.now() - startTime) / 1000);
-                        const speedMb = (uploadedBytes / 1048576 / elapsedSec).toFixed(2);
+                            completedChunks++;
+                            uploadedBytes += (end - start);
+                            const pct = Math.min(99, Math.round((uploadedBytes / file.size) * 100));
+                            const uploadedMb = (uploadedBytes / 1048576).toFixed(1);
+                            const elapsedSec = Math.max(0.2, (Date.now() - startTime) / 1000);
+                            const speedMb = (uploadedBytes / 1048576 / elapsedSec).toFixed(2);
 
-                        progressBar.style.width = pct + '%';
-                        percentBadge.textContent = pct + '%';
-                        detailText.textContent = `Chunk ${i + 1} / ${totalChunks} • ${uploadedMb} MB / ${totalMb} MB`;
-                        speedText.textContent = `${speedMb} MB/s`;
-                    }
+                            progressBar.style.width = pct + '%';
+                            percentBadge.textContent = pct + '%';
+                            detailText.textContent = `Chunk ${completedChunks} / ${totalChunks} • ${uploadedMb} MB / ${totalMb} MB`;
+                            speedText.textContent = `${speedMb} MB/s`;
+                        }
+                    };
 
+                    const workers = Array.from({ length: Math.min(CONCURRENCY, totalChunks) }, () => worker());
+                    await Promise.all(workers);
+
+                    statusText.textContent = 'Menggabungkan file APK di server...';
+                    await finalizeChunkUpload(uploadId, totalChunks);
+
+                    progressBar.style.width = '100%';
+                    percentBadge.textContent = '100%';
                     spinner.classList.add('hidden');
                     statusText.textContent = '✓ APK selesai diunggah! Menyimpan metadata rilis...';
                     submitBtnText.textContent = 'Menyimpan Rilis...';
 
-                    // Kosongkan input file agar POST terakhir hanya mengirim metadata (tidak kena 413)
                     fileInput.value = '';
                     form.submit();
                 } catch (err) {

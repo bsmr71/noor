@@ -8,6 +8,7 @@ import {
   Platform,
   Alert,
   Linking,
+  StatusBar as RNStatusBar,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
@@ -196,7 +197,7 @@ export default function App() {
     initOfflineDirectories();
 
     // Cek pembaruan versi aplikasi terbaru dari server Noor
-    const CURRENT_APP_VERSION_CODE = 5;
+    const CURRENT_APP_VERSION_CODE = 6;
     mobileApiClient
       .getAppVersion()
       .then((res) => {
@@ -399,7 +400,7 @@ export default function App() {
             platform: Platform.OS,
             role: userProfile?.role || 'jamaah',
             city: currentCity?.name || 'Jakarta',
-            app_version: '1.0.5',
+            app_version: '1.0.6',
           },
           userProfile?.token || null
         )
@@ -782,7 +783,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingTop: Platform.OS === 'android' ? 24 : 0,
+    paddingTop: Platform.OS === 'android' ? Math.max(RNStatusBar.currentHeight || 30, 30) : 0,
   },
   screenContainer: {
     flex: 1,

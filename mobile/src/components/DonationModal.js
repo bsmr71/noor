@@ -134,7 +134,16 @@ export default function DonationModal({
 
   const handleSubmit = async () => {
     if (amount < 10000) {
-      Alert.alert('Perhatian', 'Minimal donasi amanah adalah Rp 10.000');
+      Alert.alert('Nominal Belum Sesuai', 'Minimal donasi amanah adalah Rp 10.000.');
+      return;
+    }
+    if (!isAnonymous && donorName.trim().length < 2) {
+      Alert.alert('Nama Donatur Wajib Diisi', 'Masukkan nama Anda (min. 2 karakter) atau centang "Sembunyikan Nama (Hamba Allah)".');
+      return;
+    }
+    const trimmedEmail = donorEmail.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      Alert.alert('Format Email Salah', 'Mohon periksa kembali alamat email Anda.');
       return;
     }
 

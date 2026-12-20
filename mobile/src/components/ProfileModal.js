@@ -186,10 +186,23 @@ export default function ProfileModal({
   };
 
   const handleSaveProfile = () => {
+    const trimmedName = (name || '').trim();
+    const trimmedEmail = (email || '').trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (trimmedName.length < 2) {
+      Alert.alert('Validasi Profil', 'Nama lengkap minimal 2 karakter.');
+      return;
+    }
+    if (trimmedEmail && !emailRegex.test(trimmedEmail)) {
+      Alert.alert('Validasi Profil', 'Format alamat email tidak valid.');
+      return;
+    }
+
     onUpdateProfile({
-      name,
-      email,
-      bio,
+      name: trimmedName,
+      email: trimmedEmail,
+      bio: (bio || '').trim(),
       avatar: selectedAvatar,
     });
     setIsEditing(false);
@@ -1080,6 +1093,16 @@ export default function ProfileModal({
                     <Text style={styles.settingDesc}>Resmi Kemenag RI (Bimas Islam)</Text>
                   </View>
                   <MaterialCommunityIcons name="check-decagram" size={20} color={Colors.secondary} />
+                </View>
+
+                <View style={styles.settingRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.settingTitle}>Versi Aplikasi Noor</Text>
+                    <Text style={styles.settingDesc}>v1.0.6 (Build 6) • Android Native FCM &amp; Offline</Text>
+                  </View>
+                  <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.0.6</Text>
+                  </View>
                 </View>
 
                 {/* Sesi & Logout Section */}

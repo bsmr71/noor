@@ -56,7 +56,7 @@ class AppReleaseTest extends TestCase
         $this->get(route('download.page'))
             ->assertOk()
             ->assertSee('Unduh Aplikasi Noor untuk Android')
-            ->assertSee('v1.0.5');
+            ->assertSee('v1.0.6');
     }
 
     public function test_admin_can_publish_new_release_with_update_notification_and_mobile_api_reflects_it(): void
@@ -111,9 +111,10 @@ class AppReleaseTest extends TestCase
             $this->actingAs($admin)
                 ->postJson(route('admin.releases.upload-chunk'), [
                     'upload_id' => $uploadId,
-                    'chunk_index' => 0,
+                    'chunk_index' => 1,
                     'total_chunks' => 2,
-                    'chunk' => $part0,
+                    'defer_assemble' => true,
+                    'chunk' => $part1,
                 ])
                 ->assertOk()
                 ->assertJson(['status' => 'chunk_received']);
@@ -121,9 +122,18 @@ class AppReleaseTest extends TestCase
             $this->actingAs($admin)
                 ->postJson(route('admin.releases.upload-chunk'), [
                     'upload_id' => $uploadId,
-                    'chunk_index' => 1,
+                    'chunk_index' => 0,
                     'total_chunks' => 2,
-                    'chunk' => $part1,
+                    'defer_assemble' => true,
+                    'chunk' => $part0,
+                ])
+                ->assertOk()
+                ->assertJson(['status' => 'chunk_received']);
+
+            $this->actingAs($admin)
+                ->postJson(route('admin.releases.finalize-upload'), [
+                    'upload_id' => $uploadId,
+                    'total_chunks' => 2,
                 ])
                 ->assertOk()
                 ->assertJson(['status' => 'completed']);
