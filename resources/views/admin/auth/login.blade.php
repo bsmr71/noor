@@ -105,6 +105,14 @@
                     <div class="relative flex items-center">
                         <span
                             class="material-symbols-outlined text-[18px] text-outline absolute left-3 pointer-events-none">mail</span>
+                        <input
+                            id="email"
+                            type="email"
+                            name="email"
+                            value="{{ old('email') }}"
+                            required
+                            autofocus
+                            autocomplete="email"
                             placeholder="Masukkan email administrator"
                             class="w-full h-11 pl-10 pr-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium" />
                     </div>
@@ -118,6 +126,12 @@
                     <div class="relative flex items-center">
                         <span
                             class="material-symbols-outlined text-[18px] text-outline absolute left-3 pointer-events-none">lock</span>
+                        <input
+                            id="password"
+                            type="password"
+                            name="password"
+                            required
+                            autocomplete="current-password"
                             placeholder="••••••••"
                             class="w-full h-11 pl-10 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high text-xs sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium" />
                         <button type="button" onclick="togglePasswordVisibility()"
