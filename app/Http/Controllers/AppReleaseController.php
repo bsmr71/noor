@@ -50,6 +50,13 @@ class AppReleaseController extends Controller
         ];
     }
 
+    public function landingPage(): View
+    {
+        return view('landing', [
+            'release' => $this->getReleaseData(),
+        ]);
+    }
+
     public function publicDownloadPage(): View
     {
         return view('download', [

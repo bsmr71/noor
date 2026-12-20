@@ -42,6 +42,14 @@ class AppReleaseTest extends TestCase
         ];
     }
 
+    public function test_public_landing_page_renders_with_download_cta(): void
+    {
+        $this->get(route('landing'))
+            ->assertOk()
+            ->assertSee('Teman Ibadah Harian yang')
+            ->assertSee('Unduh APK Gratis');
+    }
+
     public function test_public_download_page_is_accessible(): void
     {
         $this->get(route('download.page'))

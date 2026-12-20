@@ -23,12 +23,8 @@ Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->nam
 Route::get('/download', [AppReleaseController::class, 'publicDownloadPage'])->name('download.page');
 Route::get('/download/apk', [AppReleaseController::class, 'downloadApk'])->name('download.apk');
 
-// Root Route: Redirect based on authentication
-Route::get('/', function () {
-    return auth()->check()
-        ? redirect()->route('admin.dashboard')
-        : redirect()->route('login');
-});
+// Public Landing Page
+Route::get('/', [AppReleaseController::class, 'landingPage'])->name('landing');
 
 // Graceful redirects for user convenience (e.g. typing muslimpro.test/backend)
 Route::redirect('/backend', '/admin/dashboard');
