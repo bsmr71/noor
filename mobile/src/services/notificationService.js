@@ -143,6 +143,95 @@ export function scheduleNativePrayerAlarms(
 }
 
 /**
+ * Mengirim preferensi notifikasi per-sholat, pra-adzan, mode silent, dan identitas perangkat ke native Android
+ */
+export function configureNativeNotificationPrefs({
+  modes = null,
+  preAdzanMinutes = 0,
+  overrideSilentMode = false,
+  userRole = 'jamaah',
+  deviceId = '',
+} = {}) {
+  if (!PrayerNotification?.configureNotificationPreferences) return;
+  try {
+    PrayerNotification.configureNotificationPreferences({
+      modes: modes || {
+        subuh: 'adzan',
+        dzuhur: 'adzan',
+        ashar: 'adzan',
+        maghrib: 'adzan',
+        isya: 'adzan',
+      },
+      preAdzanMinutes: Number(preAdzanMinutes) || 0,
+      overrideSilentMode: Boolean(overrideSilentMode),
+      userRole: userRole || 'jamaah',
+      deviceId: deviceId || '',
+    });
+  } catch (err) {
+    console.warn('Gagal menyinkronkan preferensi notifikasi native:', err);
+  }
+}
+
+/**
+ * Menjadwalkan tes alarm adzan native N detik lagi (untuk uji saat layar mati / app ditutup)
+ */
+export function scheduleNativeTestAlarm(delaySeconds = 10, muadzinId = 'mulla', cityName = 'Jakarta') {
+  if (!PrayerNotification?.scheduleTestAlarm) return false;
+  try {
+    PrayerNotification.scheduleTestAlarm(delaySeconds, muadzinId, cityName);
+    return true;
+  } catch (err) {
+    console.warn('Gagal menjadwalkan tes alarm:', err);
+    return false;
+  }
+}
+
+/**
+ * Cek kesehatan izin notifikasi Android (Notifikasi, Exact Alarm, Optimasi Baterai, Mode Dering)
+ */
+export async function getNativeNotificationHealth() {
+  if (!PrayerNotification?.getNotificationHealth) {
+    return {
+      notificationsEnabled: true,
+      exactAlarmsAllowed: true,
+      ignoringBatteryOptimizations: true,
+      ringerMode: 'normal',
+      manufacturer: 'Android',
+    };
+  }
+  try {
+    return await PrayerNotification.getNotificationHealth();
+  } catch (err) {
+    console.warn('Gagal membaca status izin notifikasi:', err);
+    return null;
+  }
+}
+
+export function openBatteryOptimizationSettings() {
+  if (PrayerNotification?.openBatteryOptimizationSettings) {
+    PrayerNotification.openBatteryOptimizationSettings();
+  }
+}
+
+export function openExactAlarmSettings() {
+  if (PrayerNotification?.openExactAlarmSettings) {
+    PrayerNotification.openExactAlarmSettings();
+  }
+}
+
+export function openNotificationSettings() {
+  if (PrayerNotification?.openNotificationSettings) {
+    PrayerNotification.openNotificationSettings();
+  }
+}
+
+export function openAutoStartSettings() {
+  if (PrayerNotification?.openAutoStartSettings) {
+    PrayerNotification.openAutoStartSettings();
+  }
+}
+
+/**
  * Menghentikan audio adzan native yang sedang berbunyi
  */
 export function stopNativeAdzanAudio() {

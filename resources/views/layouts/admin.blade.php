@@ -206,6 +206,12 @@
                         <span>Jadwal Sholat & Hisab</span>
                     </a>
 
+                    <a href="{{ route('admin.notifications') }}"
+                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('admin.notifications*') ? 'bg-primary-container text-on-primary-container font-semibold shadow-[0_4px_16px_rgba(15,62,54,0.08)]' : 'text-on-surface-variant font-label-lg text-label-lg hover:bg-surface-container-high hover:text-on-surface' }}">
+                        <span class="material-symbols-outlined text-[20px]">notifications_active</span>
+                        <span>Push Notification</span>
+                    </a>
+
                     <a href="{{ route('admin.banners') }}"
                         class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('admin.banners*') ? 'bg-primary-container text-on-primary-container font-semibold shadow-[0_4px_16px_rgba(15,62,54,0.08)]' : 'text-on-surface-variant font-label-lg text-label-lg hover:bg-surface-container-high hover:text-on-surface' }}">
                         <span class="material-symbols-outlined text-[20px]">view_carousel</span>

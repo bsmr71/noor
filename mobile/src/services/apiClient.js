@@ -194,4 +194,17 @@ export const mobileApiClient = {
       headers: { Authorization: `Bearer ${token}` },
     });
   },
+
+  async registerNotificationDevice(payload, token = null) {
+    return fetchWithFallback('/notifications/register-token', {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getPendingNotifications({ sinceId = 0, role = 'jamaah', city = '', deviceId = '' } = {}) {
+    const qs = `?since_id=${encodeURIComponent(sinceId)}&role=${encodeURIComponent(role)}&city=${encodeURIComponent(city)}&device_id=${encodeURIComponent(deviceId)}`;
+    return fetchWithFallback(`/notifications/pending${qs}`);
+  },
 };

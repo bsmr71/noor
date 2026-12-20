@@ -11,6 +11,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
@@ -53,6 +54,7 @@
         <action android:name="android.intent.action.QUICKBOOT_POWERON" />
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
         <action android:name="com.noor.islamicapp.ALARM_PRAYER" />
+        <action android:name="com.noor.islamicapp.PRE_ADZAN" />
         <action android:name="com.noor.islamicapp.STOP_ADZAN" />
         <action android:name="com.noor.islamicapp.RESTART_SERVICE" />
       </intent-filter>

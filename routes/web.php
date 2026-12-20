@@ -1,15 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\AuthController;
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\QuranController;
-use App\Http\Controllers\Admin\PrayerScheduleController;
 use App\Http\Controllers\Admin\BannerController;
+use App\Http\Controllers\Admin\CatalogController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\PrayerScheduleController;
+use App\Http\Controllers\Admin\PremiumController;
+use App\Http\Controllers\Admin\PushNotificationController;
+use App\Http\Controllers\Admin\QuranController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\ZakatController;
-use App\Http\Controllers\Admin\PremiumController;
-use App\Http\Controllers\Admin\CatalogController;
+use App\Http\Controllers\Api\ApiController;
+use Illuminate\Support\Facades\Route;
 
 // Public Authentication Routes
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -36,7 +38,7 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::get('/quran/editor', [QuranController::class, 'editor'])->name('admin.quran.editor');
     Route::get('/prayer-schedule', [PrayerScheduleController::class, 'index'])->name('admin.prayer.schedule');
     Route::get('/banners', [BannerController::class, 'index'])->name('admin.banners');
-    
+
     // Manajemen Pengguna & Jamaah
     Route::get('/users', [UserController::class, 'index'])->name('admin.users');
     Route::post('/users', [UserController::class, 'store'])->name('admin.users.store');
@@ -61,11 +63,16 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::delete('/catalog/{id}', [CatalogController::class, 'destroy'])->name('admin.catalog.destroy');
     Route::patch('/catalog/orders/{id}/status', [CatalogController::class, 'updateOrderStatus'])->name('admin.catalog.orders.status');
 
+    // Broadcast Push Notification (Pengumuman & Info Kajian)
+    Route::get('/notifications', [PushNotificationController::class, 'index'])->name('admin.notifications');
+    Route::post('/notifications', [PushNotificationController::class, 'store'])->name('admin.notifications.store');
+    Route::delete('/notifications/{id}', [PushNotificationController::class, 'destroy'])->name('admin.notifications.destroy');
+
     // Internal Admin Console AJAX Endpoints (Session Auth + CSRF Protected)
     Route::prefix('internal-api')->group(function () {
-        Route::get('/settings', [\App\Http\Controllers\Api\ApiController::class, 'getSettings'])->name('admin.api.settings.get');
-        Route::post('/settings', [\App\Http\Controllers\Api\ApiController::class, 'updateSettings'])->name('admin.api.settings.post');
-        Route::post('/banners', [\App\Http\Controllers\Api\ApiController::class, 'updateBanners'])->name('admin.api.banners.post');
-        Route::get('/prayer-times', [\App\Http\Controllers\Api\ApiController::class, 'prayerTimes'])->name('admin.api.prayer.get');
+        Route::get('/settings', [ApiController::class, 'getSettings'])->name('admin.api.settings.get');
+        Route::post('/settings', [ApiController::class, 'updateSettings'])->name('admin.api.settings.post');
+        Route::post('/banners', [ApiController::class, 'updateBanners'])->name('admin.api.banners.post');
+        Route::get('/prayer-times', [ApiController::class, 'prayerTimes'])->name('admin.api.prayer.get');
     });
 });

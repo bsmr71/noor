@@ -25,6 +25,14 @@ import {
   deleteMuadzinAudio,
 } from '../services/offlineStorageService';
 import { ADMIN_CONSOLE_URL } from '../services/apiClient';
+import {
+  getNativeNotificationHealth,
+  scheduleNativeTestAlarm,
+  openBatteryOptimizationSettings,
+  openExactAlarmSettings,
+  openNotificationSettings,
+  openAutoStartSettings,
+} from '../services/notificationService';
 import KeyboardSafeModalWrapper from './KeyboardSafeModalWrapper';
 import KeyboardAwareScrollView from './KeyboardAwareScrollView';
 
@@ -45,11 +53,36 @@ export default function ProfileModal({
   onToggleAdzanReminder,
   statusBarCountdown: statusBarCountdownProp = true,
   onToggleStatusBarCountdown,
+  prayerNotifModes = {
+    subuh: 'adzan',
+    dzuhur: 'adzan',
+    ashar: 'adzan',
+    maghrib: 'adzan',
+    isya: 'adzan',
+  },
+  onChangePrayerNotifMode,
+  preAdzanMinutes = 0,
+  onChangePreAdzanMinutes,
+  overrideSilentMode = false,
+  onToggleOverrideSilentMode,
+  currentCityName = 'Jakarta',
   isDarkMode = false,
   onToggleDarkMode,
   initialTab = 'profil',
 }) {
   const [activeTab, setActiveTab] = useState(initialTab || 'profil'); // 'profil', 'qori', 'muadzin', 'setelan'
+  const [notifHealth, setNotifHealth] = useState(null);
+
+  const refreshNotifHealth = async () => {
+    const h = await getNativeNotificationHealth();
+    if (h) setNotifHealth(h);
+  };
+
+  useEffect(() => {
+    if (visible && activeTab === 'setelan') {
+      refreshNotifHealth();
+    }
+  }, [visible, activeTab]);
 
   useEffect(() => {
     if (visible && initialTab) {
@@ -880,6 +913,169 @@ export default function ProfileModal({
 
                 <View style={styles.settingRow}>
                   <View style={{ flex: 1 }}>
+                    <Text style={styles.settingTitle}>Bunyikan Meski HP Silent</Text>
+                    <Text style={styles.settingDesc}>
+                      Default mengikuti mode Dering/Getar HP. Aktifkan agar adzan tetap berbunyi saat HP di-silent
+                    </Text>
+                  </View>
+                  <Switch
+                    value={overrideSilentMode}
+                    onValueChange={(val) => onToggleOverrideSilentMode && onToggleOverrideSilentMode(val)}
+                    trackColor={{ false: '#e2e8e5', true: Colors.primary }}
+                    thumbColor="#ffffff"
+                  />
+                </View>
+
+                {/* Pengingat Pra-Adzan */}
+                <View style={styles.notifCardBox}>
+                  <Text style={styles.settingTitle}>Pengingat Pra-Adzan</Text>
+                  <Text style={styles.settingDesc}>Notifikasi pengingat beberapa menit sebelum waktu sholat tiba</Text>
+                  <View style={styles.chipRow}>
+                    {[
+                      { label: 'Mati', val: 0 },
+                      { label: '5 mnt', val: 5 },
+                      { label: '10 mnt', val: 10 },
+                      { label: '15 mnt', val: 15 },
+                    ].map((opt) => {
+                      const active = preAdzanMinutes === opt.val;
+                      return (
+                        <TouchableOpacity
+                          key={opt.val}
+                          style={[styles.modeChip, active && styles.modeChipActive]}
+                          onPress={() => onChangePreAdzanMinutes && onChangePreAdzanMinutes(opt.val)}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={[styles.modeChipText, active && styles.modeChipTextActive]}>
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Pengaturan Per Waktu Sholat */}
+                <View style={styles.notifCardBox}>
+                  <Text style={styles.settingTitle}>Mode Notifikasi Per Waktu Sholat</Text>
+                  <Text style={styles.settingDesc}>Atur suara untuk masing-masing sholat (Subuh – Isya)</Text>
+                  <View style={{ gap: 10, marginTop: 10 }}>
+                    {[
+                      { key: 'subuh', label: 'Subuh' },
+                      { key: 'dzuhur', label: 'Dzuhur / Jum\'at' },
+                      { key: 'ashar', label: 'Ashar' },
+                      { key: 'maghrib', label: 'Maghrib' },
+                      { key: 'isya', label: 'Isya' },
+                    ].map((prayer) => {
+                      const currentMode = prayerNotifModes?.[prayer.key] || 'adzan';
+                      return (
+                        <View key={prayer.key} style={styles.perPrayerRow}>
+                          <Text style={styles.perPrayerLabel}>{prayer.label}</Text>
+                          <View style={{ flexDirection: 'row', gap: 5 }}>
+                            {[
+                              { id: 'adzan', label: 'Adzan' },
+                              { id: 'beep', label: 'Beep' },
+                              { id: 'silent', label: 'Senyap' },
+                              { id: 'off', label: 'Mati' },
+                            ].map((mOpt) => {
+                              const isAct = currentMode === mOpt.id;
+                              return (
+                                <TouchableOpacity
+                                  key={mOpt.id}
+                                  style={[styles.miniModeBtn, isAct && styles.miniModeBtnActive]}
+                                  onPress={() => onChangePrayerNotifMode && onChangePrayerNotifMode(prayer.key, mOpt.id)}
+                                  activeOpacity={0.75}
+                                >
+                                  <Text style={[styles.miniModeText, isAct && styles.miniModeTextActive]}>
+                                    {mOpt.label}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Wizard Izin & Diagnostik Android */}
+                <View style={styles.notifCardBox}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.settingTitle}>Cek Kesehatan Notifikasi Android</Text>
+                      <Text style={styles.settingDesc}>
+                        Pastikan izin berikut aktif agar adzan tidak hilang saat HP terkunci / ditutup
+                      </Text>
+                    </View>
+                    <TouchableOpacity onPress={refreshNotifHealth} style={{ padding: 6 }}>
+                      <Ionicons name="refresh" size={18} color={Colors.primary} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ gap: 8, marginTop: 10 }}>
+                    <TouchableOpacity style={styles.healthRow} onPress={openNotificationSettings} activeOpacity={0.75}>
+                      <Ionicons
+                        name={notifHealth?.notificationsEnabled !== false ? 'checkmark-circle' : 'alert-circle'}
+                        size={18}
+                        color={notifHealth?.notificationsEnabled !== false ? '#16a34a' : '#d97706'}
+                      />
+                      <Text style={styles.healthLabel}>Izin Notifikasi & Pop-up</Text>
+                      <Text style={styles.healthAction}>Atur ›</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.healthRow} onPress={openExactAlarmSettings} activeOpacity={0.75}>
+                      <Ionicons
+                        name={notifHealth?.exactAlarmsAllowed !== false ? 'checkmark-circle' : 'alert-circle'}
+                        size={18}
+                        color={notifHealth?.exactAlarmsAllowed !== false ? '#16a34a' : '#d97706'}
+                      />
+                      <Text style={styles.healthLabel}>Alarm Tepat Waktu (Exact Alarm)</Text>
+                      <Text style={styles.healthAction}>Atur ›</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.healthRow} onPress={openBatteryOptimizationSettings} activeOpacity={0.75}>
+                      <Ionicons
+                        name={notifHealth?.ignoringBatteryOptimizations ? 'checkmark-circle' : 'alert-circle'}
+                        size={18}
+                        color={notifHealth?.ignoringBatteryOptimizations ? '#16a34a' : '#d97706'}
+                      />
+                      <Text style={styles.healthLabel}>Bebas Pembatasan Baterai</Text>
+                      <Text style={styles.healthAction}>
+                        {notifHealth?.ignoringBatteryOptimizations ? 'Aman ✓' : 'Izinkan ›'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.healthRow} onPress={openAutoStartSettings} activeOpacity={0.75}>
+                      <MaterialCommunityIcons name="rocket-launch-outline" size={18} color={Colors.primary} />
+                      <Text style={styles.healthLabel}>
+                        Mulai Otomatis / Autostart ({notifHealth?.manufacturer || 'Android'})
+                      </Text>
+                      <Text style={styles.healthAction}>Buka ›</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.testAlarmBtn}
+                    onPress={() => {
+                      const ok = scheduleNativeTestAlarm(10, selectedMuadzin?.id || 'mulla', currentCityName);
+                      if (ok) {
+                        Alert.alert(
+                          'Tes Alarm Dijadwalkan (10 Detik)',
+                          'Silakan tutup aplikasi atau kunci layar HP sekarang. Dalam 10 detik notifikasi & suara adzan akan muncul otomatis.'
+                        );
+                      } else {
+                        Alert.alert('Info', 'Fitur tes alarm native hanya tersedia di perangkat Android.');
+                      }
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <MaterialCommunityIcons name="alarm-check" size={18} color="#ffffff" />
+                    <Text style={styles.testAlarmBtnText}>Tes Alarm Adzan 10 Detik Lagi</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.settingRow}>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.settingTitle}>Metode Hisab Waktu Sholat</Text>
                     <Text style={styles.settingDesc}>Resmi Kemenag RI (Bimas Islam)</Text>
                   </View>
@@ -1534,6 +1730,109 @@ const styles = StyleSheet.create({
     padding: 6,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  notifCardBox: {
+    backgroundColor: '#f8faf9',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8e5',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  modeChip: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    alignItems: 'center',
+  },
+  modeChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  modeChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  modeChipTextActive: {
+    color: '#ffffff',
+  },
+  perPrayerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#e5e7eb',
+  },
+  perPrayerLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  miniModeBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  miniModeBtnActive: {
+    backgroundColor: '#059669',
+    borderColor: '#059669',
+  },
+  miniModeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#4b5563',
+  },
+  miniModeTextActive: {
+    color: '#ffffff',
+  },
+  healthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  healthLabel: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  healthAction: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  testAlarmBtn: {
+    marginTop: 12,
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  testAlarmBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#ffffff',
   },
 });
 

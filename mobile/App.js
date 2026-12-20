@@ -40,6 +40,7 @@ import {
   updatePrayerCountdownNotification,
   triggerAdzanNotification,
   scheduleNativePrayerAlarms,
+  configureNativeNotificationPrefs,
   stopNativeAdzanAudio,
   cancelPrayerCountdownNotification,
 } from './src/services/notificationService';
@@ -154,6 +155,35 @@ export default function App() {
     AsyncStorage.getItem('noor_mobile_dark_mode').then((raw) => {
       if (raw !== null) {
         setIsDarkMode(raw === 'true');
+      }
+    });
+    AsyncStorage.getItem('noor_mobile_prayer_notif_modes').then((raw) => {
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            setPrayerNotifModes((prev) => ({ ...prev, ...parsed }));
+          }
+        } catch (e) {}
+      }
+    });
+    AsyncStorage.getItem('noor_mobile_pre_adzan_minutes').then((raw) => {
+      if (raw !== null) {
+        setPreAdzanMinutes(Number(raw) || 0);
+      }
+    });
+    AsyncStorage.getItem('noor_mobile_override_silent').then((raw) => {
+      if (raw !== null) {
+        setOverrideSilentMode(raw === 'true');
+      }
+    });
+    AsyncStorage.getItem('noor_mobile_device_id').then((existingId) => {
+      if (existingId) {
+        setDeviceId(existingId);
+      } else {
+        const generated = `noor-${Platform.OS}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        setDeviceId(generated);
+        AsyncStorage.setItem('noor_mobile_device_id', generated).catch(() => {});
       }
     });
 
@@ -275,6 +305,16 @@ export default function App() {
   ); // Syaikh Ali Ahmed Mulla (Bawaan Offline)
   const [adzanReminder, setAdzanReminder] = useState(true);
   const [statusBarCountdownEnabled, setStatusBarCountdownEnabled] = useState(true);
+  const [prayerNotifModes, setPrayerNotifModes] = useState({
+    subuh: 'adzan',
+    dzuhur: 'adzan',
+    ashar: 'adzan',
+    maghrib: 'adzan',
+    isya: 'adzan',
+  });
+  const [preAdzanMinutes, setPreAdzanMinutes] = useState(0);
+  const [overrideSilentMode, setOverrideSilentMode] = useState(false);
+  const [deviceId, setDeviceId] = useState('');
   const [adzanModal, setAdzanModal] = useState({
     visible: false,
     prayerName: 'Dzuhur',
@@ -288,6 +328,51 @@ export default function App() {
     setAdzanReminder(val);
     AsyncStorage.setItem('noor_mobile_adzan_reminder', String(val)).catch(() => {});
   };
+
+  const handleChangePrayerNotifMode = (prayerKey, mode) => {
+    setPrayerNotifModes((prev) => {
+      const next = { ...prev, [prayerKey]: mode };
+      AsyncStorage.setItem('noor_mobile_prayer_notif_modes', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
+
+  const handleChangePreAdzanMinutes = (mins) => {
+    setPreAdzanMinutes(mins);
+    AsyncStorage.setItem('noor_mobile_pre_adzan_minutes', String(mins)).catch(() => {});
+  };
+
+  const handleToggleOverrideSilentMode = (val) => {
+    setOverrideSilentMode(val);
+    AsyncStorage.setItem('noor_mobile_override_silent', String(val)).catch(() => {});
+  };
+
+  // Sync preferensi notifikasi ke native Android & registrasi device ke Laravel backend
+  useEffect(() => {
+    configureNativeNotificationPrefs({
+      modes: prayerNotifModes,
+      preAdzanMinutes,
+      overrideSilentMode,
+      userRole: userProfile?.role || 'jamaah',
+      deviceId,
+    });
+  }, [prayerNotifModes, preAdzanMinutes, overrideSilentMode, userProfile?.role, deviceId]);
+
+  useEffect(() => {
+    if (!deviceId) return;
+    mobileApiClient
+      .registerNotificationDevice(
+        {
+          device_id: deviceId,
+          platform: Platform.OS,
+          role: userProfile?.role || 'jamaah',
+          city: currentCity?.name || 'Jakarta',
+          app_version: '1.0.5',
+        },
+        userProfile?.token || null
+      )
+      .catch(() => {});
+  }, [deviceId, userProfile?.role, userProfile?.token, currentCity?.name]);
 
   const handleToggleStatusBarCountdown = (val) => {
     setStatusBarCountdownEnabled(val);
@@ -571,6 +656,13 @@ export default function App() {
           onToggleAdzanReminder={handleToggleAdzanReminder}
           statusBarCountdown={statusBarCountdownEnabled}
           onToggleStatusBarCountdown={handleToggleStatusBarCountdown}
+          prayerNotifModes={prayerNotifModes}
+          onChangePrayerNotifMode={handleChangePrayerNotifMode}
+          preAdzanMinutes={preAdzanMinutes}
+          onChangePreAdzanMinutes={handleChangePreAdzanMinutes}
+          overrideSilentMode={overrideSilentMode}
+          onToggleOverrideSilentMode={handleToggleOverrideSilentMode}
+          currentCityName={currentCity?.name || 'Jakarta'}
           isDarkMode={isDarkMode}
           onToggleDarkMode={handleToggleDarkMode}
         />
