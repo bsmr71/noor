@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.facebook.react.bridge.ReactApplicationContext
@@ -79,6 +78,22 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                 )
 
                 val now = System.currentTimeMillis()
+                val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+
+                val showAppIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val showAppPendingIntent = PendingIntent.getActivity(context, 0, showAppIntent, pendingFlags)
+
+                val canUseExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    alarmManager.canScheduleExactAlarms()
+                } else {
+                    true
+                }
 
                 for ((key, label, requestCode) in prayerList) {
                     val timeStr = prefs.getString("timing_$key", null) ?: continue
@@ -87,7 +102,6 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                     val hour = parts[0].toIntOrNull() ?: continue
                     val min = parts[1].toIntOrNull() ?: continue
 
-                    // Calculate target trigger time
                     val cal = Calendar.getInstance().apply {
                         set(Calendar.HOUR_OF_DAY, hour)
                         set(Calendar.MINUTE, min)
@@ -95,39 +109,42 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                         set(Calendar.MILLISECOND, 0)
                     }
 
-                    // If time has already passed today, schedule for tomorrow
                     if (cal.timeInMillis <= now) {
                         cal.add(Calendar.DAY_OF_YEAR, 1)
                     }
 
+                    val isFridayDzuhur = (key == "dzuhur" && cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY)
+                    val displayLabel = if (isFridayDzuhur) "Jum'at" else label
+
                     val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
                         action = PrayerAlarmReceiver.ACTION_ALARM_PRAYER
-                        putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_NAME, label)
+                        putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_NAME, displayLabel)
                         putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_KEY, key)
                         putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_TIME, timeStr)
                         putExtra(PrayerAlarmReceiver.EXTRA_CITY_NAME, cityName)
                         putExtra(PrayerAlarmReceiver.EXTRA_MUADZIN_ID, muadzinId)
                     }
 
-                    val pendingIntent = PendingIntent.getBroadcast(
-                        context,
-                        requestCode,
-                        intent,
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE else PendingIntent.FLAG_UPDATE_CURRENT
-                    )
+                    val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, pendingFlags)
 
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        alarmManager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            cal.timeInMillis,
-                            pendingIntent
-                        )
+                    if (canUseExact) {
+                        // setAlarmClock is immune to Android Doze mode & Xiaomi battery throttling
+                        try {
+                            val alarmClockInfo = AlarmManager.AlarmClockInfo(cal.timeInMillis, showAppPendingIntent)
+                            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
+                        } catch (se: SecurityException) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent)
+                            } else {
+                                alarmManager.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent)
+                            }
+                        }
                     } else {
-                        alarmManager.setExact(
-                            AlarmManager.RTC_WAKEUP,
-                            cal.timeInMillis,
-                            pendingIntent
-                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent)
+                        } else {
+                            alarmManager.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent)
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -139,16 +156,16 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
             try {
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val requestCodes = listOf(2001, 2002, 2003, 2004, 2005)
+                val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
                 for (code in requestCodes) {
                     val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
                         action = PrayerAlarmReceiver.ACTION_ALARM_PRAYER
                     }
-                    val pendingIntent = PendingIntent.getBroadcast(
-                        context,
-                        code,
-                        intent,
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE else PendingIntent.FLAG_UPDATE_CURRENT
-                    )
+                    val pendingIntent = PendingIntent.getBroadcast(context, code, intent, pendingFlags)
                     alarmManager.cancel(pendingIntent)
                 }
             } catch (e: Exception) {
@@ -163,18 +180,6 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
 
     override fun getName(): String {
         return "PrayerNotification"
-    }
-
-    private fun getMainActivityPendingIntent(): PendingIntent {
-        val intent = Intent(reactContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-        return PendingIntent.getActivity(reactContext, 0, intent, flags)
     }
 
     @ReactMethod
@@ -223,88 +228,25 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
         timings: ReadableMap?
     ) {
         try {
-            val pendingIntent = getMainActivityPendingIntent()
-            val smallIcon = R.mipmap.ic_launcher
-            val targetTimeLong = targetTimestampMillis.toLong()
-            val validCity = cityName ?: "Jakarta"
-            val validPrayer = prayerName ?: "Sholat"
-            val validTime = prayerTime ?: "14:54"
-
-            val remainingMillis = targetTimeLong - System.currentTimeMillis()
-            val chronometerBase = android.os.SystemClock.elapsedRealtime() + remainingMillis
-
-            // 1. Collapsed View
-            val collapsedView = RemoteViews(reactContext.packageName, R.layout.notification_prayer_collapsed).apply {
-                setTextViewText(R.id.notif_collapsed_title, title)
-                setTextViewText(R.id.notif_collapsed_subtitle, message)
-                setProgressBar(R.id.notif_collapsed_progress, 100, progressPercent.coerceIn(0, 100), false)
-                if (remainingMillis > 0) {
-                    setChronometer(R.id.notif_collapsed_chronometer, chronometerBase, "%s", true)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        setChronometerCountDown(R.id.notif_collapsed_chronometer, true)
+            val context = reactContext.applicationContext
+            val prefs = context.getSharedPreferences("noor_alarms", Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+            editor.putBoolean("countdownEnabled", true)
+            if (!cityName.isNullOrEmpty()) {
+                editor.putString("cityName", cityName)
+            }
+            if (timings != null) {
+                val keys = listOf("subuh", "dzuhur", "ashar", "maghrib", "isya")
+                for (k in keys) {
+                    if (timings.hasKey(k)) {
+                        editor.putString("timing_$k", timings.getString(k))
                     }
                 }
             }
+            editor.apply()
 
-            // 2. Expanded View
-            val expandedView = RemoteViews(reactContext.packageName, R.layout.notification_prayer_expanded).apply {
-                setTextViewText(R.id.notif_expanded_city, "📍 $validCity")
-                setTextViewText(R.id.notif_expanded_prayer_name, "Adzan $validPrayer")
-                setTextViewText(R.id.notif_expanded_prayer_time, "($validTime WIB)")
-                setTextViewText(R.id.notif_expanded_subtitle, message)
-                setProgressBar(R.id.notif_expanded_progress, 100, progressPercent.coerceIn(0, 100), false)
-                if (remainingMillis > 0) {
-                    setChronometer(R.id.notif_expanded_chronometer, chronometerBase, "%s", true)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        setChronometerCountDown(R.id.notif_expanded_chronometer, true)
-                    }
-                }
-
-                if (timings != null) {
-                    if (timings.hasKey("subuh")) setTextViewText(R.id.time_subuh, timings.getString("subuh"))
-                    if (timings.hasKey("dzuhur")) setTextViewText(R.id.time_dzuhur, timings.getString("dzuhur"))
-                    if (timings.hasKey("ashar")) setTextViewText(R.id.time_ashar, timings.getString("ashar"))
-                    if (timings.hasKey("maghrib")) setTextViewText(R.id.time_maghrib, timings.getString("maghrib"))
-                    if (timings.hasKey("isya")) setTextViewText(R.id.time_isya, timings.getString("isya"))
-
-                    val nextKey = if (timings.hasKey("nextKey")) timings.getString("nextKey")?.lowercase() else "ashar"
-                    val pillMap = mapOf(
-                        "subuh" to Pair(R.id.pill_subuh, R.id.time_subuh),
-                        "dzuhur" to Pair(R.id.pill_dzuhur, R.id.time_dzuhur),
-                        "ashar" to Pair(R.id.pill_ashar, R.id.time_ashar),
-                        "maghrib" to Pair(R.id.pill_maghrib, R.id.time_maghrib),
-                        "isya" to Pair(R.id.pill_isya, R.id.time_isya)
-                    )
-
-                    for ((key, pair) in pillMap) {
-                        val (pillId, timeId) = pair
-                        if (key == nextKey) {
-                            setInt(pillId, "setBackgroundResource", R.drawable.bg_notif_badge_active)
-                            setTextColor(timeId, android.graphics.Color.parseColor("#002721"))
-                        } else {
-                            setInt(pillId, "setBackgroundResource", R.drawable.bg_notif_badge)
-                            setTextColor(timeId, android.graphics.Color.WHITE)
-                        }
-                    }
-                }
-            }
-
-            val builder = NotificationCompat.Builder(reactContext, CHANNEL_COUNTDOWN_ID)
-                .setSmallIcon(smallIcon)
-                .setColor(android.graphics.Color.parseColor("#0F3E36"))
-                .setColorized(true)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setCustomContentView(collapsedView)
-                .setCustomBigContentView(expandedView)
-                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setOngoing(isOngoing)
-                .setOnlyAlertOnce(true)
-                .setContentIntent(pendingIntent)
-
-            NotificationManagerCompat.from(reactContext).notify(NOTIFICATION_COUNTDOWN_ID, builder.build())
+            // Jalankan / perbarui via Foreground Service agar notifikasi TIDAK PERNAH hilang saat aplikasi ditutup
+            PrayerForegroundService.startOrUpdate(context)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -321,22 +263,17 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                 putExtra("prayer_name", prayerName)
                 putExtra("prayer_time", prayerTime)
             }
-            val openAppPendingIntent = PendingIntent.getActivity(
-                reactContext,
-                1002,
-                openAppIntent,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE else PendingIntent.FLAG_UPDATE_CURRENT
-            )
+            val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val openAppPendingIntent = PendingIntent.getActivity(reactContext, 1002, openAppIntent, pendingFlags)
 
             val stopIntent = Intent(reactContext, PrayerAlarmReceiver::class.java).apply {
                 action = PrayerAlarmReceiver.ACTION_STOP_ADZAN
             }
-            val stopPendingIntent = PendingIntent.getBroadcast(
-                reactContext,
-                1003,
-                stopIntent,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE else PendingIntent.FLAG_UPDATE_CURRENT
-            )
+            val stopPendingIntent = PendingIntent.getBroadcast(reactContext, 1003, stopIntent, pendingFlags)
 
             val title = "🕌 Waktu Sholat $prayerName Telah Tiba!"
             val timeText = if (prayerTime.isNotEmpty()) " ($prayerTime WIB)" else ""
@@ -369,7 +306,13 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
     @ReactMethod
     fun cancelCountdown() {
         try {
-            NotificationManagerCompat.from(reactContext).cancel(NOTIFICATION_COUNTDOWN_ID)
+            val context = reactContext.applicationContext
+            context.getSharedPreferences("noor_alarms", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("countdownEnabled", false)
+                .apply()
+            PrayerForegroundService.stopCountdownService(context)
+            NotificationManagerCompat.from(context).cancel(NOTIFICATION_COUNTDOWN_ID)
         } catch (e: Exception) {
             e.printStackTrace()
         }
