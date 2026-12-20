@@ -46,6 +46,7 @@ export default function HomeScreen({
   onOpenSurah,
   selectedMuadzin,
   onTestAdzan,
+  onSelectPrayerSound,
   isDarkMode = false,
   onToggleDarkMode,
 }) {
@@ -806,8 +807,10 @@ export default function HomeScreen({
             const isActive = prayerStatus.currentPrayerKey === item.key;
             const isNext = prayerStatus.nextPrayerKey === item.key;
             return (
-              <View
+              <TouchableOpacity
                 key={item.key}
+                activeOpacity={0.78}
+                onPress={() => onSelectPrayerSound && onSelectPrayerSound(item.key)}
                 style={[
                   styles.timelinePill,
                   isActive && styles.timelinePillActive,
@@ -863,7 +866,7 @@ export default function HomeScreen({
                 >
                   {item.time}
                 </Text>
-              </View>
+              </TouchableOpacity>
             );
           })}
         </View>

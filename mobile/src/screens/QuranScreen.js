@@ -11,6 +11,9 @@ import {
   ActivityIndicator,
   Share,
   Alert,
+  Platform,
+  StatusBar,
+  Animated,
 } from 'react-native';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
@@ -61,6 +64,20 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
   const [isTajweedEnabled, setIsTajweedEnabled] = useState(true);
   const [isTajweedGuideVisible, setIsTajweedGuideVisible] = useState(false);
   const [isTafsirModalVisible, setIsTafsirModalVisible] = useState(false);
+  const [activeReadingAyah, setActiveReadingAyah] = useState(null);
+  const readingPulse = useRef(new Animated.Value(0.35)).current;
+
+  useEffect(() => {
+    if (!playingAyahNumber && !activeReadingAyah) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(readingPulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(readingPulse, { toValue: 0.35, duration: 700, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [playingAyahNumber, activeReadingAyah]);
   const [selectedTafsirAyah, setSelectedTafsirAyah] = useState(null);
   const [surahTafsirMap, setSurahTafsirMap] = useState({});
   const [isLoadingTafsir, setIsLoadingTafsir] = useState(false);
@@ -676,7 +693,7 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
               {/* Tajweed Toggle Pill */}
               <TouchableOpacity
                 style={[
-                  styles.tajweedPill,
+                  styles.tajweedToggleBtn,
                   isTajweedEnabled && styles.tajweedPillActive,
                   isDarkMode && { borderColor: '#1e293b' },
                 ]}
@@ -763,6 +780,7 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
               {/* Ayah Cards */}
               {surahDetail?.ayat?.map((ayah) => {
                 const isThisAyahPlaying = playingAyahNumber === ayah.nomorAyat;
+                const isActiveReading = isThisAyahPlaying || activeReadingAyah === ayah.nomorAyat;
                 const isBookmarked = bookmarks.some(
                   (b) => b.surahNumber === selectedSurah?.number && b.ayahNumber === ayah.nomorAyat
                 );
@@ -770,27 +788,63 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
                   lastRead?.surahNumber === selectedSurah?.number && lastRead?.ayahNumber === ayah.nomorAyat;
 
                 return (
-                  <View
+                  <TouchableOpacity
                     key={ayah.nomorAyat}
+                    activeOpacity={0.94}
+                    onPress={() => setActiveReadingAyah((prev) => (prev === ayah.nomorAyat ? null : ayah.nomorAyat))}
                     style={[
                       styles.ayahCard,
                       isDarkMode && { backgroundColor: '#131e2c', borderColor: '#223447' },
-                      isThisAyahPlaying && styles.ayahCardPlaying,
                       isLastReadAyah && styles.ayahCardLastRead,
+                      isActiveReading && (isDarkMode ? styles.ayahCardActiveDark : styles.ayahCardActiveLight),
                     ]}
                   >
+                    {/* Animated Left Reading Indicator Bar */}
+                    {isActiveReading && (
+                      <Animated.View
+                        style={[
+                          styles.activeReadingIndicatorBar,
+                          { opacity: readingPulse, backgroundColor: isThisAyahPlaying ? '#fe932c' : '#059669' },
+                        ]}
+                      />
+                    )}
+
                     {/* Ayah Header */}
                     <View style={styles.ayahHeader}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <View style={[styles.ayahNumberBadge, isDarkMode && { backgroundColor: '#1e293b' }]}>
-                          <Text style={[styles.ayahNumberText, isDarkMode && { color: '#34d399' }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 }}>
+                        <View
+                          style={[
+                            styles.ayahNumberBadge,
+                            isDarkMode && { backgroundColor: '#1e293b' },
+                            isActiveReading && { backgroundColor: isThisAyahPlaying ? '#fe932c' : '#059669' },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.ayahNumberText,
+                              isDarkMode && { color: '#34d399' },
+                              isActiveReading && { color: '#ffffff' },
+                            ]}
+                          >
                             {ayah.nomorAyat}
                           </Text>
                         </View>
+                        {isActiveReading && (
+                          <Animated.View style={[styles.readingLiveBadge, { opacity: readingPulse }]}>
+                            <MaterialCommunityIcons
+                              name={isThisAyahPlaying ? 'volume-high' : 'book-open-page-variant'}
+                              size={11}
+                              color="#ffffff"
+                            />
+                            <Text style={styles.readingLiveBadgeText}>
+                              {isThisAyahPlaying ? 'Diputar' : 'Dibaca'}
+                            </Text>
+                          </Animated.View>
+                        )}
                         {isLastReadAyah && (
                           <View style={styles.lastReadMarkerBadge}>
                             <Ionicons name="bookmark" size={10} color="#059669" />
-                            <Text style={styles.lastReadMarkerText}>Terakhir Dibaca</Text>
+                            <Text style={styles.lastReadMarkerText}>Terakhir</Text>
                           </View>
                         )}
                       </View>
@@ -885,17 +939,25 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
                       isTajweedEnabled
                     )}
 
-                    {/* Tajweed Rules Summary Pills */}
+                    {/* Tajweed Rules Summary Pills (Interactive) */}
                     {isTajweedEnabled && getAyahTajweedRules(ayah.teksArab).length > 0 && (
                       <View style={styles.tajweedPillsContainer}>
                         {getAyahTajweedRules(ayah.teksArab).map((rule, rIdx) => (
-                          <View
+                          <TouchableOpacity
                             key={`rule_${rIdx}`}
+                            activeOpacity={0.75}
+                            onPress={() => {
+                              const legend = TAJWEED_LEGEND.find((l) => l.color === rule.color);
+                              Alert.alert(
+                                `Hukum Tajwid: ${rule.name}`,
+                                `${legend?.rule || 'Perhatikan panjang & dengung bacaan sesuai kaidah tajwid.'}\n\nContoh lafadz: ${rule.examples?.join(' • ') || legend?.example || ''}`
+                              );
+                            }}
                             style={[
-                              styles.tajweedPill,
+                              styles.tajweedRuleBadge,
                               {
-                                borderColor: rule.color + '45',
-                                backgroundColor: isDarkMode ? rule.color + '18' : rule.color + '10',
+                                borderColor: rule.color + '55',
+                                backgroundColor: isDarkMode ? rule.color + '20' : rule.color + '12',
                               },
                             ]}
                           >
@@ -903,7 +965,7 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
                             <Text style={[styles.tajweedPillName, { color: rule.color }]}>
                               {rule.name}
                             </Text>
-                          </View>
+                          </TouchableOpacity>
                         ))}
                       </View>
                     )}
@@ -915,9 +977,10 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
 
                     {/* Indonesian Translation */}
                     <Text style={[styles.ayahTrans, isDarkMode && { color: '#cbd5e1' }]}>{ayah.teksIndonesia}</Text>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
+              <View style={{ height: 42 }} />
             </ScrollView>
           )}
         </View>
@@ -1150,7 +1213,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#ffffff',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: Platform.OS === 'android' ? Math.max(StatusBar.currentHeight || 34, 34) : 50,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f3',
   },
@@ -1761,15 +1825,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 8,
-    marginBottom: 4,
+    marginTop: 10,
+    marginBottom: 8,
   },
-  tajweedPill: {
+  tajweedToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+  },
+  tajweedRuleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
   },
@@ -1780,6 +1855,43 @@ const styles = StyleSheet.create({
   },
   tajweedPillName: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  ayahCardActiveLight: {
+    backgroundColor: '#ecfdf5',
+    borderColor: '#059669',
+    borderWidth: 1.5,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  ayahCardActiveDark: {
+    backgroundColor: '#0b2621',
+    borderColor: '#10b981',
+    borderWidth: 1.5,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  activeReadingIndicatorBar: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
+  },
+  readingLiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#059669',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  readingLiveBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#ffffff',
   },
 });

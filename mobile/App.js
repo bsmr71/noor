@@ -170,6 +170,16 @@ export default function App() {
         } catch (e) {}
       }
     });
+    AsyncStorage.getItem('noor_mobile_prayer_muadzins').then((raw) => {
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            setPrayerMuadzins((prev) => ({ ...prev, ...parsed }));
+          }
+        } catch (e) {}
+      }
+    });
     AsyncStorage.getItem('noor_mobile_pre_adzan_minutes').then((raw) => {
       if (raw !== null) {
         setPreAdzanMinutes(Number(raw) || 0);
@@ -197,7 +207,7 @@ export default function App() {
     initOfflineDirectories();
 
     // Cek pembaruan versi aplikasi terbaru dari server Noor
-    const CURRENT_APP_VERSION_CODE = 6;
+    const CURRENT_APP_VERSION_CODE = 7;
     mobileApiClient
       .getAppVersion()
       .then((res) => {
@@ -340,6 +350,14 @@ export default function App() {
     maghrib: 'adzan',
     isya: 'adzan',
   });
+  const [prayerMuadzins, setPrayerMuadzins] = useState({
+    subuh: 'mulla',
+    dzuhur: 'mulla',
+    ashar: 'mulla',
+    maghrib: 'mulla',
+    isya: 'mulla',
+  });
+  const [profileFocusPrayer, setProfileFocusPrayer] = useState(null);
   const [preAdzanMinutes, setPreAdzanMinutes] = useState(0);
   const [overrideSilentMode, setOverrideSilentMode] = useState(false);
   const [deviceId, setDeviceId] = useState('');
@@ -365,6 +383,28 @@ export default function App() {
     });
   };
 
+  const handleChangePrayerMuadzin = (prayerKey, muadzinId) => {
+    setPrayerMuadzins((prev) => {
+      const next = { ...prev, [prayerKey]: muadzinId };
+      AsyncStorage.setItem('noor_mobile_prayer_muadzins', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
+
+  const handleApplyMuadzinToAll = (muadzin) => {
+    if (!muadzin?.id) return;
+    handleSelectMuadzin(muadzin);
+    const next = {
+      subuh: muadzin.id,
+      dzuhur: muadzin.id,
+      ashar: muadzin.id,
+      maghrib: muadzin.id,
+      isya: muadzin.id,
+    };
+    setPrayerMuadzins(next);
+    AsyncStorage.setItem('noor_mobile_prayer_muadzins', JSON.stringify(next)).catch(() => {});
+  };
+
   const handleChangePreAdzanMinutes = (mins) => {
     setPreAdzanMinutes(mins);
     AsyncStorage.setItem('noor_mobile_pre_adzan_minutes', String(mins)).catch(() => {});
@@ -379,12 +419,13 @@ export default function App() {
   useEffect(() => {
     configureNativeNotificationPrefs({
       modes: prayerNotifModes,
+      prayerMuadzins,
       preAdzanMinutes,
       overrideSilentMode,
       userRole: userProfile?.role || 'jamaah',
       deviceId,
     });
-  }, [prayerNotifModes, preAdzanMinutes, overrideSilentMode, userProfile?.role, deviceId]);
+  }, [prayerNotifModes, prayerMuadzins, preAdzanMinutes, overrideSilentMode, userProfile?.role, deviceId]);
 
   useEffect(() => {
     if (!deviceId) return;
@@ -400,7 +441,7 @@ export default function App() {
             platform: Platform.OS,
             role: userProfile?.role || 'jamaah',
             city: currentCity?.name || 'Jakarta',
-            app_version: '1.0.6',
+            app_version: '1.0.7',
           },
           userProfile?.token || null
         )
@@ -442,21 +483,14 @@ export default function App() {
   };
 
   const handleTriggerAdzan = async (prayerName, prayerKey, prayerTime) => {
-    let muadzin = selectedMuadzin || MUADZIN_LIST[0];
-    if (prayerKey === 'subuh') {
-      if (selectedMuadzin?.id === 'muzammil') {
-        muadzin = MUADZIN_LIST.find((m) => m.id === 'muzammil_fajr') || muadzin;
-      } else if (selectedMuadzin?.id === 'salim_bahanan') {
-        muadzin = MUADZIN_LIST.find((m) => m.id === 'salim_bahanan_fajr') || muadzin;
-      } else if (selectedMuadzin?.id === 'syam_elmarusy') {
-        muadzin = MUADZIN_LIST.find((m) => m.id === 'syam_elmarusy_fajr') || muadzin;
-      } else if (!selectedMuadzin?.id?.includes('fajr')) {
-        const fajr = MUADZIN_LIST.find((m) => m.id === 'muzammil_fajr') || MUADZIN_LIST[3];
-        muadzin = fajr || muadzin;
-      }
-    }
+    const mode = prayerNotifModes?.[prayerKey] || 'adzan';
+    if (mode === 'off') return;
+    const assignedId = prayerMuadzins?.[prayerKey] || selectedMuadzin?.id || 'mulla';
+    const muadzin = MUADZIN_LIST.find((m) => m.id === assignedId) || selectedMuadzin || MUADZIN_LIST[0];
     const audioSource = await getMuadzinAudioSource(muadzin);
-    playAudioUrl(audioSource);
+    if (mode === 'adzan') {
+      playAudioUrl(audioSource);
+    }
     triggerAdzanNotification(prayerName, currentCity?.name || 'Jakarta', prayerTime);
     setAdzanModal({
       visible: true,
@@ -591,6 +625,11 @@ export default function App() {
               onOpenSurah={() => setActiveTab('quran')}
               selectedMuadzin={selectedMuadzin}
               onTestAdzan={handleTestAdzan}
+              onSelectPrayerSound={(prayerKey) => {
+                setProfileFocusPrayer(prayerKey);
+                setProfileInitialTab('setelan');
+                setIsProfileModalVisible(true);
+              }}
               isDarkMode={isDarkMode}
               onToggleDarkMode={handleToggleDarkMode}
             />
@@ -669,7 +708,12 @@ export default function App() {
         <ProfileModal
           visible={isProfileModalVisible}
           initialTab={profileInitialTab}
-          onClose={() => setIsProfileModalVisible(false)}
+          focusPrayerKey={profileFocusPrayer}
+          onClearFocusPrayer={() => setProfileFocusPrayer(null)}
+          onClose={() => {
+            setProfileFocusPrayer(null);
+            setIsProfileModalVisible(false);
+          }}
           onOpenAuth={(mode = 'login') => {
             setIsProfileModalVisible(false);
             handleOpenAuth(mode);
@@ -695,6 +739,9 @@ export default function App() {
           onToggleStatusBarCountdown={handleToggleStatusBarCountdown}
           prayerNotifModes={prayerNotifModes}
           onChangePrayerNotifMode={handleChangePrayerNotifMode}
+          prayerMuadzins={prayerMuadzins}
+          onChangePrayerMuadzin={handleChangePrayerMuadzin}
+          onApplyMuadzinToAll={handleApplyMuadzinToAll}
           preAdzanMinutes={preAdzanMinutes}
           onChangePreAdzanMinutes={handleChangePreAdzanMinutes}
           overrideSilentMode={overrideSilentMode}

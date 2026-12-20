@@ -165,6 +165,8 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                     val mode = prefs.getString("mode_$key", "adzan") ?: "adzan"
                     if (mode == "off") continue
 
+                    val prayerMuadzinId = prefs.getString("muadzin_$key", null) ?: muadzinId
+
                     val timeStr = prefs.getString("timing_$key", null) ?: continue
                     val parts = timeStr.split(":")
                     if (parts.size < 2) continue
@@ -192,7 +194,7 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                         putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_KEY, key)
                         putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_TIME, timeStr)
                         putExtra(PrayerAlarmReceiver.EXTRA_CITY_NAME, cityName)
-                        putExtra(PrayerAlarmReceiver.EXTRA_MUADZIN_ID, muadzinId)
+                        putExtra(PrayerAlarmReceiver.EXTRA_MUADZIN_ID, prayerMuadzinId)
                         putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_MODE, mode)
                     }
                     val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, pendingFlags)
@@ -297,6 +299,18 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                 for (k in keys) {
                     if (modesMap != null && modesMap.hasKey(k)) {
                         editor.putString("mode_$k", modesMap.getString(k) ?: "adzan")
+                    }
+                }
+            }
+            if (config.hasKey("prayerMuadzins") && !config.isNull("prayerMuadzins")) {
+                val muadzinsMap = config.getMap("prayerMuadzins")
+                val keys = listOf("subuh", "dzuhur", "ashar", "maghrib", "isya")
+                for (k in keys) {
+                    if (muadzinsMap != null && muadzinsMap.hasKey(k)) {
+                        val mId = muadzinsMap.getString(k)
+                        if (!mId.isNullOrEmpty()) {
+                            editor.putString("muadzin_$k", mId)
+                        }
                     }
                 }
             }

@@ -61,6 +61,17 @@ export default function ProfileModal({
     isya: 'adzan',
   },
   onChangePrayerNotifMode,
+  prayerMuadzins = {
+    subuh: 'mulla',
+    dzuhur: 'mulla',
+    ashar: 'mulla',
+    maghrib: 'mulla',
+    isya: 'mulla',
+  },
+  onChangePrayerMuadzin,
+  onApplyMuadzinToAll,
+  focusPrayerKey = null,
+  onClearFocusPrayer,
   preAdzanMinutes = 0,
   onChangePreAdzanMinutes,
   overrideSilentMode = false,
@@ -72,6 +83,23 @@ export default function ProfileModal({
 }) {
   const [activeTab, setActiveTab] = useState(initialTab || 'profil'); // 'profil', 'qori', 'muadzin', 'setelan'
   const [notifHealth, setNotifHealth] = useState(null);
+  const [pickingPrayerKey, setPickingPrayerKey] = useState(null);
+
+  const PRAYER_LABELS = {
+    subuh: 'Subuh',
+    dzuhur: "Dzuhur / Jum'at",
+    ashar: 'Ashar',
+    maghrib: 'Maghrib',
+    isya: 'Isya',
+  };
+
+  useEffect(() => {
+    if (visible && focusPrayerKey) {
+      setActiveTab('setelan');
+      setPickingPrayerKey(focusPrayerKey);
+      if (onClearFocusPrayer) onClearFocusPrayer();
+    }
+  }, [visible, focusPrayerKey]);
 
   const refreshNotifHealth = async () => {
     const h = await getNativeNotificationHealth();
@@ -133,13 +161,13 @@ export default function ProfileModal({
       }
       if (active) setDownloadedMuadzins(map);
     };
-    if (visible && activeTab === 'muadzin') {
+    if (visible && (activeTab === 'muadzin' || activeTab === 'setelan' || !!pickingPrayerKey)) {
       checkOfflineMuadzins();
     }
     return () => {
       active = false;
     };
-  }, [visible, activeTab]);
+  }, [visible, activeTab, pickingPrayerKey]);
 
   const handleDownloadMuadzin = async (m) => {
     try {
@@ -969,42 +997,60 @@ export default function ProfileModal({
 
                 {/* Pengaturan Per Waktu Sholat */}
                 <View style={styles.notifCardBox}>
-                  <Text style={styles.settingTitle}>Mode Notifikasi Per Waktu Sholat</Text>
-                  <Text style={styles.settingDesc}>Atur suara untuk masing-masing sholat (Subuh – Isya)</Text>
+                  <Text style={styles.settingTitle}>Mode &amp; Suara Adzan Per Waktu Sholat</Text>
+                  <Text style={styles.settingDesc}>Atur mode &amp; pilih muadzin berbeda untuk tiap sholat (Subuh – Isya)</Text>
                   <View style={{ gap: 10, marginTop: 10 }}>
                     {[
                       { key: 'subuh', label: 'Subuh' },
-                      { key: 'dzuhur', label: 'Dzuhur / Jum\'at' },
+                      { key: 'dzuhur', label: "Dzuhur / Jum'at" },
                       { key: 'ashar', label: 'Ashar' },
                       { key: 'maghrib', label: 'Maghrib' },
                       { key: 'isya', label: 'Isya' },
                     ].map((prayer) => {
                       const currentMode = prayerNotifModes?.[prayer.key] || 'adzan';
+                      const assignedId = prayerMuadzins?.[prayer.key] || selectedMuadzin?.id || 'mulla';
+                      const assignedMuadzin = MUADZIN_LIST.find((x) => x.id === assignedId) || MUADZIN_LIST[0];
                       return (
-                        <View key={prayer.key} style={styles.perPrayerRow}>
-                          <Text style={styles.perPrayerLabel}>{prayer.label}</Text>
-                          <View style={{ flexDirection: 'row', gap: 5 }}>
-                            {[
-                              { id: 'adzan', label: 'Adzan' },
-                              { id: 'beep', label: 'Beep' },
-                              { id: 'silent', label: 'Senyap' },
-                              { id: 'off', label: 'Mati' },
-                            ].map((mOpt) => {
-                              const isAct = currentMode === mOpt.id;
-                              return (
-                                <TouchableOpacity
-                                  key={mOpt.id}
-                                  style={[styles.miniModeBtn, isAct && styles.miniModeBtnActive]}
-                                  onPress={() => onChangePrayerNotifMode && onChangePrayerNotifMode(prayer.key, mOpt.id)}
-                                  activeOpacity={0.75}
-                                >
-                                  <Text style={[styles.miniModeText, isAct && styles.miniModeTextActive]}>
-                                    {mOpt.label}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
+                        <View key={prayer.key} style={styles.perPrayerBlock}>
+                          <View style={styles.perPrayerRow}>
+                            <Text style={styles.perPrayerLabel}>{prayer.label}</Text>
+                            <View style={{ flexDirection: 'row', gap: 5 }}>
+                              {[
+                                { id: 'adzan', label: 'Adzan' },
+                                { id: 'beep', label: 'Beep' },
+                                { id: 'silent', label: 'Senyap' },
+                                { id: 'off', label: 'Mati' },
+                              ].map((mOpt) => {
+                                const isAct = currentMode === mOpt.id;
+                                return (
+                                  <TouchableOpacity
+                                    key={mOpt.id}
+                                    style={[styles.miniModeBtn, isAct && styles.miniModeBtnActive]}
+                                    onPress={() => onChangePrayerNotifMode && onChangePrayerNotifMode(prayer.key, mOpt.id)}
+                                    activeOpacity={0.75}
+                                  >
+                                    <Text style={[styles.miniModeText, isAct && styles.miniModeTextActive]}>
+                                      {mOpt.label}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
                           </View>
+
+                          {currentMode === 'adzan' && (
+                            <TouchableOpacity
+                              style={styles.perPrayerMuadzinBtn}
+                              onPress={() => setPickingPrayerKey(prayer.key)}
+                              activeOpacity={0.78}
+                            >
+                              <Text style={{ fontSize: 13 }}>{assignedMuadzin?.flag || '🕌'}</Text>
+                              <Text style={styles.perPrayerMuadzinText} numberOfLines={1}>
+                                {assignedMuadzin?.name || 'Syaikh Ali Ahmed Mulla'}
+                              </Text>
+                              <Text style={styles.perPrayerMuadzinChange}>Ubah ▾</Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
                       );
                     })}
@@ -1098,10 +1144,10 @@ export default function ProfileModal({
                 <View style={styles.settingRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.settingTitle}>Versi Aplikasi Noor</Text>
-                    <Text style={styles.settingDesc}>v1.0.6 (Build 6) • Android Native FCM &amp; Offline</Text>
+                    <Text style={styles.settingDesc}>v1.0.7 (Build 7) • Adzan Per Waktu, FCM &amp; Tajwid</Text>
                   </View>
                   <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.0.6</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.0.7</Text>
                   </View>
                 </View>
 
@@ -1167,6 +1213,146 @@ export default function ProfileModal({
           </KeyboardAwareScrollView>
         </View>
       </KeyboardSafeModalWrapper>
+
+      {/* Modal Picker Muadzin Per Waktu Sholat */}
+      <Modal
+        visible={!!pickingPrayerKey}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => {
+          stopPreviewAudio();
+          setPickingPrayerKey(null);
+        }}
+      >
+        <View style={styles.pickerBackdrop}>
+          <View style={styles.pickerSheet}>
+            <View style={styles.pickerHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pickerTitle}>
+                  Suara Adzan {PRAYER_LABELS[pickingPrayerKey] || ''}
+                </Text>
+                <Text style={styles.pickerSub}>
+                  Ketuk muadzin untuk memilih (otomatis unduh offline jika belum tersimpan)
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  stopPreviewAudio();
+                  setPickingPrayerKey(null);
+                }}
+                style={styles.closeBtn}
+              >
+                <Ionicons name="close" size={20} color="#374151" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+              <View style={{ gap: 8, paddingBottom: 16 }}>
+                {MUADZIN_LIST.map((m) => {
+                  const assignedId = prayerMuadzins?.[pickingPrayerKey] || selectedMuadzin?.id || 'mulla';
+                  const isAssigned = assignedId === m.id;
+                  const isPlaying = previewingId === m.id;
+                  const isBundled = m.id === 'mulla';
+                  const isOffline = isBundled || !!downloadedMuadzins[m.id];
+                  const isDownloading = downloadingMuadzinId === m.id;
+
+                  return (
+                    <TouchableOpacity
+                      key={`pick_${m.id}`}
+                      style={[
+                        styles.adhanRowCard,
+                        isAssigned && styles.adhanRowCardSelected,
+                        isPlaying && styles.adhanRowCardPlaying,
+                      ]}
+                      activeOpacity={0.8}
+                      onPress={async () => {
+                        if (isDownloading) return;
+                        if (!isOffline) {
+                          try {
+                            setDownloadingMuadzinId(m.id);
+                            await downloadMuadzinAudio(m);
+                            setDownloadedMuadzins((prev) => ({ ...prev, [m.id]: true }));
+                          } catch (e) {
+                            Alert.alert('Gagal Mengunduh', 'Pastikan koneksi internet aktif untuk mengunduh audio adzan ini.');
+                            setDownloadingMuadzinId(null);
+                            return;
+                          } finally {
+                            setDownloadingMuadzinId(null);
+                          }
+                        }
+                        if (onChangePrayerMuadzin && pickingPrayerKey) {
+                          onChangePrayerMuadzin(pickingPrayerKey, m.id);
+                        }
+                        stopPreviewAudio();
+                        setPickingPrayerKey(null);
+                      }}
+                    >
+                      <View style={[styles.adhanFlagCircle, isAssigned && styles.adhanFlagCircleSelected]}>
+                        <Text style={styles.adhanFlagEmoji}>{m.flag || '🕌'}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.adhanNameText, isAssigned && styles.adhanNameTextSelected]}>
+                          {m.name}
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                          <Text style={styles.adhanCountryText}>{m.country || m.origin}</Text>
+                          {isOffline ? (
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#16a34a' }}>• Offline ✓</Text>
+                          ) : (
+                            <Text style={{ fontSize: 10, color: '#059669', fontWeight: '600' }}>• Auto-Unduh</Text>
+                          )}
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        {isDownloading && <ActivityIndicator size="small" color="#059669" />}
+                        <TouchableOpacity
+                          style={[styles.adhanPlayPill, isPlaying && styles.adhanPlayPillActive]}
+                          onPress={() => handlePlayPreview(m.id, m.audioUrl, m)}
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                        >
+                          <MaterialCommunityIcons
+                            name={isPlaying ? 'pause' : 'volume-high'}
+                            size={17}
+                            color={isPlaying ? '#ffffff' : '#002721'}
+                          />
+                        </TouchableOpacity>
+                        {isAssigned ? (
+                          <View style={styles.adhanSelectedRadio}>
+                            <Ionicons name="checkmark" size={13} color="#ffffff" />
+                          </View>
+                        ) : (
+                          <View style={styles.adhanUnselectedRadio} />
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            {onApplyMuadzinToAll && pickingPrayerKey && (
+              <TouchableOpacity
+                style={styles.applyAllMuadzinBtn}
+                onPress={() => {
+                  const curId = prayerMuadzins?.[pickingPrayerKey] || selectedMuadzin?.id || 'mulla';
+                  const curObj = MUADZIN_LIST.find((x) => x.id === curId);
+                  if (curObj) {
+                    onApplyMuadzinToAll(curObj);
+                    Alert.alert('Berhasil', `${curObj.name} diterapkan untuk seluruh 5 waktu sholat.`);
+                  }
+                  stopPreviewAudio();
+                  setPickingPrayerKey(null);
+                }}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="checkmark-done" size={16} color={Colors.primary} />
+                <Text style={styles.applyAllMuadzinBtnText}>Terapkan Pilihan Ini ke Semua 5 Waktu</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 }
@@ -1791,9 +1977,82 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    paddingVertical: 4,
+  },
+  perPrayerBlock: {
+    paddingVertical: 8,
     borderBottomWidth: 0.5,
     borderBottomColor: '#e5e7eb',
+    gap: 6,
+  },
+  perPrayerMuadzinBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#d1fae5',
+  },
+  perPrayerMuadzinText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#065f46',
+  },
+  perPrayerMuadzinChange: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  pickerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+  },
+  pickerSheet: {
+    backgroundColor: '#f8faf9',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 28,
+    maxHeight: '82%',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  pickerSub: {
+    fontSize: 11.5,
+    color: '#6b7280',
+    marginTop: 2,
+  },
+  applyAllMuadzinBtn: {
+    marginTop: 10,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  applyAllMuadzinBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   perPrayerLabel: {
     fontSize: 12.5,

@@ -56,7 +56,7 @@ class AppReleaseTest extends TestCase
         $this->get(route('download.page'))
             ->assertOk()
             ->assertSee('Unduh Aplikasi Noor untuk Android')
-            ->assertSee('v1.0.6');
+            ->assertSee('v1.0.7');
     }
 
     public function test_admin_can_publish_new_release_with_update_notification_and_mobile_api_reflects_it(): void

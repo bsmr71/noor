@@ -260,12 +260,7 @@ class PrayerForegroundService : Service() {
     private fun playAdzanAudio(muadzinId: String, prayerKey: String, overrideSilent: Boolean) {
         stopAdzanPlayer()
         try {
-            var targetMuadzin = muadzinId
-            if (prayerKey == "subuh") {
-                if (muadzinId == "muzammil") targetMuadzin = "muzammil_fajr"
-                else if (muadzinId == "salim_bahanan") targetMuadzin = "salim_bahanan_fajr"
-                else if (muadzinId == "syam_elmarusy") targetMuadzin = "syam_elmarusy_fajr"
-            }
+            val targetMuadzin = muadzinId
 
             val usage = if (overrideSilent) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION_RINGTONE
             val attrs = AudioAttributes.Builder()
@@ -467,7 +462,7 @@ class PrayerForegroundService : Service() {
                 connectTimeout = 8000
                 readTimeout = 8000
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.6 (Android)")
+                setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.7 (Android)")
                 setRequestProperty("X-Noor-Client", "noor-mobile-native")
                 setRequestProperty("X-Noor-Platform", "android")
                 setRequestProperty("X-Noor-App-Id", MOBILE_APP_ID)

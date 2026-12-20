@@ -147,6 +147,7 @@ export function scheduleNativePrayerAlarms(
  */
 export function configureNativeNotificationPrefs({
   modes = null,
+  prayerMuadzins = null,
   preAdzanMinutes = 0,
   overrideSilentMode = false,
   userRole = 'jamaah',
@@ -161,6 +162,13 @@ export function configureNativeNotificationPrefs({
         ashar: 'adzan',
         maghrib: 'adzan',
         isya: 'adzan',
+      },
+      prayerMuadzins: prayerMuadzins || {
+        subuh: 'mulla',
+        dzuhur: 'mulla',
+        ashar: 'mulla',
+        maghrib: 'mulla',
+        isya: 'mulla',
       },
       preAdzanMinutes: Number(preAdzanMinutes) || 0,
       overrideSilentMode: Boolean(overrideSilentMode),

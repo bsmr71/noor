@@ -35,8 +35,8 @@ class AppReleaseController extends Controller
         $fileSizeMb = $apkExists ? number_format(filesize($apkPath) / 1048576, 1) : null;
 
         return [
-            'version' => (string) AppSetting::get('app_release_version', '1.0.6'),
-            'version_code' => (int) AppSetting::get('app_release_version_code', 6),
+            'version' => (string) AppSetting::get('app_release_version', '1.0.7'),
+            'version_code' => (int) AppSetting::get('app_release_version_code', 7),
             'changelog' => (string) AppSetting::get(
                 'app_release_changelog',
                 "• Notifikasi Adzan persisten (Foreground Service + AlarmManager anti-Doze)\n• Pengaturan mode notifikasi per waktu sholat & pengingat pra-adzan\n• Dukungan Push Notification FCM v1 & Pengumuman Kajian\n• Audio adzan murni tanpa watermark & bisa diunduh offline\n• Jadwal sholat akurat standar Kemenag RI (Bimas Islam)"
