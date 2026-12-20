@@ -67,6 +67,7 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     // Broadcast Push Notification (Pengumuman & Info Kajian)
     Route::get('/notifications', [PushNotificationController::class, 'index'])->name('admin.notifications');
     Route::post('/notifications', [PushNotificationController::class, 'store'])->name('admin.notifications.store');
+    Route::post('/notifications/firebase-credentials', [PushNotificationController::class, 'uploadCredentials'])->name('admin.notifications.credentials');
     Route::delete('/notifications/{id}', [PushNotificationController::class, 'destroy'])->name('admin.notifications.destroy');
 
     // Manajemen Rilis Aplikasi & Download APK

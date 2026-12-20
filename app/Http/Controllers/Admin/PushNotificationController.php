@@ -8,6 +8,7 @@ use App\Models\PushNotification;
 use App\Services\PushNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class PushNotificationController extends Controller
@@ -25,6 +26,14 @@ class PushNotificationController extends Controller
         $totalDevices = DeviceToken::count();
         $fcmDevices = DeviceToken::whereNotNull('fcm_token')->where('fcm_token', '!=', '')->count();
         $fcmConfigured = $this->pushService->isFcmConfigured();
+        $fcmProjectId = null;
+        if ($fcmConfigured) {
+            $credPath = storage_path('app/firebase-credentials.json');
+            if (is_file($credPath)) {
+                $decoded = json_decode((string) file_get_contents($credPath), true);
+                $fcmProjectId = is_array($decoded) ? ($decoded['project_id'] ?? null) : null;
+            }
+        }
         $knownCities = DeviceToken::whereNotNull('city')
             ->where('city', '!=', '')
             ->distinct()
@@ -37,8 +46,43 @@ class PushNotificationController extends Controller
             'totalDevices' => $totalDevices,
             'fcmDevices' => $fcmDevices,
             'fcmConfigured' => $fcmConfigured,
+            'fcmProjectId' => $fcmProjectId,
             'knownCities' => $knownCities,
         ]);
+    }
+
+    public function uploadCredentials(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'firebase_credentials' => ['required', 'file', 'max:512'],
+        ]);
+
+        $raw = (string) file_get_contents($request->file('firebase_credentials')->getRealPath());
+        $decoded = json_decode($raw, true);
+
+        if (
+            ! is_array($decoded)
+            || ($decoded['type'] ?? '') !== 'service_account'
+            || empty($decoded['project_id'])
+            || empty($decoded['client_email'])
+            || empty($decoded['private_key'])
+        ) {
+            return back()->withErrors([
+                'firebase_credentials' => 'File JSON tidak valid. Pastikan file berasal dari Firebase Console → Project Settings → Service accounts → Generate new private key.',
+            ]);
+        }
+
+        $targetDir = storage_path('app');
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+
+        file_put_contents(storage_path('app/firebase-credentials.json'), $raw);
+        Cache::forget('noor_fcm_oauth_token');
+
+        return redirect()
+            ->route('admin.notifications')
+            ->with('success', "Firebase FCM v1 berhasil diaktifkan untuk project \"{$decoded['project_id']}\"!");
     }
 
     public function store(Request $request): RedirectResponse

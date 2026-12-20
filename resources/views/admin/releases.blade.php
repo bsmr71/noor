@@ -148,7 +148,11 @@
                         <input type="checkbox" name="notify_users" value="1" checked class="w-4 h-4 rounded text-primary">
                         <span class="text-xs font-bold text-primary">
                             Kirim Push Notification "Update Baru Tersedia!" ke semua pengguna Android
-                            <span class="font-normal text-on-surface-variant">({{ $fcmConfigured ? 'FCM v1 Instan + Polling' : 'Polling Background' }})</span>
+                            @if($fcmConfigured)
+                                <span class="font-semibold text-emerald-700">(FCM v1 Instan + Polling ✓)</span>
+                            @else
+                                <span class="font-normal text-amber-700">(Polling Background • <a href="{{ route('admin.notifications') }}" class="underline font-bold">Aktifkan FCM Instan ›</a>)</span>
+                            @endif
                         </span>
                     </label>
 

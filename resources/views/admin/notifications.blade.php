@@ -43,6 +43,46 @@
             </div>
         @endif
 
+        <!-- Firebase FCM v1 Credentials Setup Card -->
+        <div class="rounded-2xl p-5 border shadow-xs {{ $fcmConfigured ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50/80 border-amber-200' }}">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined {{ $fcmConfigured ? 'text-emerald-700' : 'text-amber-700' }} text-[22px]">
+                            {{ $fcmConfigured ? 'verified_user' : 'key' }}
+                        </span>
+                        <h2 class="text-sm font-bold {{ $fcmConfigured ? 'text-emerald-950' : 'text-amber-950' }}">
+                            @if($fcmConfigured)
+                                Firebase FCM v1 Aktif {{ $fcmProjectId ? "• Project: {$fcmProjectId}" : '' }}
+                            @else
+                                Aktifkan Push Instan Firebase (FCM v1)
+                            @endif
+                        </h2>
+                    </div>
+                    <p class="text-xs {{ $fcmConfigured ? 'text-emerald-800' : 'text-amber-900/80' }} max-w-2xl">
+                        @if($fcmConfigured)
+                            Server siap mengirim push notification secara instan (&lt; 1 detik) ke seluruh HP Android. Anda dapat mengganti file Service Account JSON kapan saja.
+                        @else
+                            Unduh file JSON dari <strong>Firebase Console → Project Settings → Service accounts → Generate new private key</strong>, lalu unggah di sini agar push notification terkirim instan (bukan hanya polling).
+                        @endif
+                    </p>
+                </div>
+
+                <form action="{{ route('admin.notifications.credentials') }}" method="POST" enctype="multipart/form-data" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                    @csrf
+                    <input type="file" name="firebase_credentials" accept=".json,application/json" required
+                        class="text-xs bg-white border border-gray-300 rounded-xl px-3 py-2 text-on-surface max-w-xs" />
+                    <button type="submit"
+                        class="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-sm transition-all cursor-pointer whitespace-nowrap">
+                        {{ $fcmConfigured ? 'Ganti JSON FCM' : 'Upload & Aktifkan FCM' }}
+                    </button>
+                </form>
+            </div>
+            @error('firebase_credentials')
+                <p class="mt-2 text-xs font-semibold text-rose-700">{{ $message }}</p>
+            @enderror
+        </div>
+
         <!-- Stats Row -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="rounded-2xl bg-surface-container-lowest p-5 border border-surface-container-high shadow-xs">
