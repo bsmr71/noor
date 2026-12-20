@@ -251,7 +251,7 @@ export function stopNativeAdzanAudio() {
   if (PrayerNotification?.stopAdzanAudio) {
     try {
       PrayerNotification.stopAdzanAudio();
-    } catch (e) {}
+    } catch (e) { }
   }
 }
 
