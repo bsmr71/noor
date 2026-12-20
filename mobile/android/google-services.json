@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "719683807680",
+    "project_id": "noor-916cb",
+    "storage_bucket": "noor-916cb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:719683807680:android:f79c577c8c7ccf720fc025",
+        "android_client_info": {
+          "package_name": "com.noor.islamicapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsw6jTbKVxVXWwoQemjOygYtjhb2TqVuM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
