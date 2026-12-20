@@ -61,7 +61,7 @@ class NoorFirebaseMessagingService : FirebaseMessagingService() {
             }
 
             val builder = NotificationCompat.Builder(this, PrayerNotificationModule.CHANNEL_BROADCAST_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_noor)
                 .setContentTitle("$iconPrefix$title")
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))

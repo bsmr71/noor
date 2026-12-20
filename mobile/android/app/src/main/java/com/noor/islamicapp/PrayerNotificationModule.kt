@@ -27,7 +27,7 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
     ReactContextBaseJavaModule(reactContext) {
 
     companion object {
-        const val CHANNEL_COUNTDOWN_ID = "noor_prayer_countdown"
+        const val CHANNEL_COUNTDOWN_ID = "noor_prayer_countdown_v2"
         const val CHANNEL_ADZAN_ID = "noor_adzan_alerts"
         const val CHANNEL_ADZAN_SILENT_ID = "noor_adzan_silent"
         const val CHANNEL_BROADCAST_ID = "noor_broadcast_alerts"
@@ -40,15 +40,22 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                 val notificationManager =
                     context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+                // Clean up legacy IMPORTANCE_LOW channel that hid the status bar icon
+                try {
+                    notificationManager.deleteNotificationChannel("noor_prayer_countdown")
+                } catch (e: Exception) {}
+
+                // IMPORTANCE_DEFAULT + silent sound so the icon ALWAYS appears in the status bar without making noise
                 val countdownChannel = NotificationChannel(
                     CHANNEL_COUNTDOWN_ID,
                     "Hitung Mundur Waktu Sholat",
-                    NotificationManager.IMPORTANCE_LOW
+                    NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "Menampilkan status waktu menuju adzan berikutnya di status bar"
+                    description = "Menampilkan ikon & hitung mundur waktu sholat di status bar"
                     setShowBadge(false)
                     enableVibration(false)
                     setSound(null, null)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
 
                 val adzanChannel = NotificationChannel(
@@ -566,7 +573,7 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
             val message = "Allahu Akbar! Saatnya menunaikan ibadah sholat $prayerName$timeText untuk wilayah $cityName dan sekitarnya."
 
             val builder = NotificationCompat.Builder(reactContext, CHANNEL_ADZAN_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_noor)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))

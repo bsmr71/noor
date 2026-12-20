@@ -319,7 +319,7 @@ class PrayerForegroundService : Service() {
             val message = "Bersiap menunaikan sholat $prayerName$timeText untuk wilayah $cityName."
 
             val builder = NotificationCompat.Builder(this, PrayerNotificationModule.CHANNEL_ADZAN_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_noor)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -375,7 +375,7 @@ class PrayerForegroundService : Service() {
             }
 
             val builder = NotificationCompat.Builder(this, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_noor)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -496,7 +496,7 @@ class PrayerForegroundService : Service() {
             }
 
             val builder = NotificationCompat.Builder(this, PrayerNotificationModule.CHANNEL_BROADCAST_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_noor)
                 .setContentTitle("$iconPrefix$title")
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -681,7 +681,7 @@ class PrayerForegroundService : Service() {
         val pendingIntent = PendingIntent.getActivity(this, 0, openIntent, pendingFlags)
 
         return NotificationCompat.Builder(this, PrayerNotificationModule.CHANNEL_COUNTDOWN_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_noor)
             .setColor(android.graphics.Color.parseColor("#0F3E36"))
             .setColorized(true)
             .setContentTitle(title)
@@ -689,10 +689,12 @@ class PrayerForegroundService : Service() {
             .setCustomContentView(collapsedView)
             .setCustomBigContentView(expandedView)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(pendingIntent)
             .build()
