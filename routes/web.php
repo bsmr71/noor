@@ -11,12 +11,17 @@ use App\Http\Controllers\Admin\QuranController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\ZakatController;
 use App\Http\Controllers\Api\ApiController;
+use App\Http\Controllers\AppReleaseController;
 use Illuminate\Support\Facades\Route;
 
 // Public Authentication Routes
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Public Android APK Download Page
+Route::get('/download', [AppReleaseController::class, 'publicDownloadPage'])->name('download.page');
+Route::get('/download/apk', [AppReleaseController::class, 'downloadApk'])->name('download.apk');
 
 // Root Route: Redirect based on authentication
 Route::get('/', function () {
@@ -67,6 +72,10 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::get('/notifications', [PushNotificationController::class, 'index'])->name('admin.notifications');
     Route::post('/notifications', [PushNotificationController::class, 'store'])->name('admin.notifications.store');
     Route::delete('/notifications/{id}', [PushNotificationController::class, 'destroy'])->name('admin.notifications.destroy');
+
+    // Manajemen Rilis Aplikasi & Download APK
+    Route::get('/releases', [AppReleaseController::class, 'adminIndex'])->name('admin.releases');
+    Route::post('/releases', [AppReleaseController::class, 'adminUpdate'])->name('admin.releases.update');
 
     // Internal Admin Console AJAX Endpoints (Session Auth + CSRF Protected)
     Route::prefix('internal-api')->group(function () {

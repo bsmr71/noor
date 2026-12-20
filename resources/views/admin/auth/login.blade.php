@@ -157,6 +157,14 @@
                     <span>Masuk ke Console</span>
                 </button>
             </form>
+
+            <div class="mt-5 pt-4 border-t border-surface-container-high text-center">
+                <a href="{{ route('download.page') }}"
+                    class="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-primary hover:text-secondary transition-colors">
+                    <span class="material-symbols-outlined text-[17px]">download</span>
+                    <span>Unduh Aplikasi Noor (Android APK)</span>
+                </a>
+            </div>
         </div>
 
         <p class="text-center text-[11px] text-emerald-200/50 mt-4">

@@ -207,4 +207,8 @@ export const mobileApiClient = {
     const qs = `?since_id=${encodeURIComponent(sinceId)}&role=${encodeURIComponent(role)}&city=${encodeURIComponent(city)}&device_id=${encodeURIComponent(deviceId)}`;
     return fetchWithFallback(`/notifications/pending${qs}`);
   },
+
+  async getAppVersion() {
+    return fetchWithFallback('/app-version');
+  },
 };

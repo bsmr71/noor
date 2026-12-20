@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\DonationController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PremiumController;
+use App\Http\Controllers\AppReleaseController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -46,7 +47,6 @@ Route::prefix('v1')->group(function () {
     Route::post('/notifications/register-token', [NotificationController::class, 'registerToken']);
     Route::get('/notifications/pending', [NotificationController::class, 'pending']);
 
-    // Hybrid Push Notifications & Broadcast Sync API Routes
-    Route::post('/notifications/register-token', [\App\Http\Controllers\Api\NotificationController::class, 'registerToken']);
-    Route::get('/notifications/pending', [\App\Http\Controllers\Api\NotificationController::class, 'pending']);
+    // App Version & Update Check API
+    Route::get('/app-version', [AppReleaseController::class, 'apiVersion']);
 });

@@ -7,6 +7,7 @@ import {
   SafeAreaView,
   Platform,
   Alert,
+  Linking,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
@@ -193,6 +194,31 @@ export default function App() {
 
     // Inisialisasi direktori offline audio & Al-Qur'an
     initOfflineDirectories();
+
+    // Cek pembaruan versi aplikasi terbaru dari server Noor
+    const CURRENT_APP_VERSION_CODE = 5;
+    mobileApiClient
+      .getAppVersion()
+      .then((res) => {
+        if (res && Number(res.latest_version_code) > CURRENT_APP_VERSION_CODE) {
+          const targetUrl = res.download_page_url || res.download_url || 'https://noor.bsmrlab.com/download';
+          const buttons = [];
+          if (!res.force_update) {
+            buttons.push({ text: 'Nanti Saja', style: 'cancel' });
+          }
+          buttons.push({
+            text: 'Unduh Update',
+            onPress: () => Linking.openURL(targetUrl).catch(() => {}),
+          });
+          Alert.alert(
+            `Update Baru Noor v${res.latest_version} Tersedia!`,
+            `${res.changelog || 'Versi terbaru aplikasi Noor telah tersedia dengan berbagai perbaikan & fitur baru.'}`,
+            buttons,
+            { cancelable: !res.force_update }
+          );
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const persistUser = (nextUser) => {
