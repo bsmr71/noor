@@ -841,7 +841,7 @@ export default function ProfileModal({
             {activeTab === 'setelan' && (
               <View style={{ gap: 14 }}>
                 <Text style={styles.tabHeading}>Mushaf & Bacaan Al-Qur'an</Text>
-                
+
                 <View style={styles.settingRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.settingTitle}>Tampilkan Teks Latin</Text>
