@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\PushNotification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class AppReleaseTest extends TestCase
@@ -88,5 +89,52 @@ class AppReleaseTest extends TestCase
                 'latest_version_code' => 6,
                 'force_update' => false,
             ]);
+    }
+
+    public function test_admin_can_upload_apk_in_chunks_and_reassemble(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $target = public_path('Noor.apk');
+        $backup = public_path('Noor.apk.testbak');
+        $hadOriginal = is_file($target);
+
+        if ($hadOriginal) {
+            rename($target, $backup);
+        }
+
+        try {
+            $uploadId = 'test_chunk_123456';
+
+            $part0 = UploadedFile::fake()->createWithContent('chunk_0.part', 'HELLO_APK_');
+            $part1 = UploadedFile::fake()->createWithContent('chunk_1.part', 'WORLD_1234');
+
+            $this->actingAs($admin)
+                ->postJson(route('admin.releases.upload-chunk'), [
+                    'upload_id' => $uploadId,
+                    'chunk_index' => 0,
+                    'total_chunks' => 2,
+                    'chunk' => $part0,
+                ])
+                ->assertOk()
+                ->assertJson(['status' => 'chunk_received']);
+
+            $this->actingAs($admin)
+                ->postJson(route('admin.releases.upload-chunk'), [
+                    'upload_id' => $uploadId,
+                    'chunk_index' => 1,
+                    'total_chunks' => 2,
+                    'chunk' => $part1,
+                ])
+                ->assertOk()
+                ->assertJson(['status' => 'completed']);
+
+            $this->assertFileExists($target);
+            $this->assertSame('HELLO_APK_WORLD_1234', file_get_contents($target));
+        } finally {
+            @unlink($target);
+            if ($hadOriginal && is_file($backup)) {
+                rename($backup, $target);
+            }
+        }
     }
 }

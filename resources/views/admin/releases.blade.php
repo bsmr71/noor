@@ -71,7 +71,7 @@
                 Naikkan <strong>Version Code</strong> (misal dari 5 ke 6) agar aplikasi di HP pengguna otomatis menampilkan popup update baru.
             </p>
 
-            <form action="{{ route('admin.releases.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+            <form id="releaseForm" action="{{ route('admin.releases.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -95,10 +95,36 @@
                 </div>
 
                 <div>
-                    <label for="apk_file" class="block text-xs font-bold text-primary mb-1">Upload File APK Baru (Opsional — Maks 150 MB)</label>
+                    <label for="apk_file" class="block text-xs font-bold text-primary mb-1">Upload File APK Baru (Otomatis Chunk 1.5 MB — Anti Error 413)</label>
                     <input id="apk_file" name="apk_file" type="file" accept=".apk"
                         class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface" />
-                    <p class="text-[11px] text-outline mt-1">Atau Anda juga bisa mengunggah manual via File Manager cPanel ke <code>public/Noor.apk</code>.</p>
+                    <p class="text-[11px] text-outline mt-1">
+                        File besar (70–150 MB) otomatis dipecah menjadi potongan kecil <strong>1.5 MB</strong> agar aman melewati batas upload server &amp; Cloudflare.
+                    </p>
+
+                    <!-- Animated Chunk Upload Progress Card -->
+                    <div id="chunkProgressCard" class="hidden mt-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span id="chunkSpinner" class="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin inline-block"></span>
+                                <span id="chunkStatusText" class="text-xs font-bold text-primary">Menyiapkan unggahan APK...</span>
+                            </div>
+                            <span id="chunkPercentBadge" class="px-2.5 py-0.5 rounded-full bg-primary text-white text-xs font-extrabold tabular-nums">0%</span>
+                        </div>
+
+                        <div class="w-full h-3.5 rounded-full bg-emerald-950/10 overflow-hidden p-0.5">
+                            <div id="chunkProgressBar"
+                                class="h-full rounded-full transition-all duration-300 ease-out chunk-bar-animated"
+                                style="width: 0%;"></div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-[11px] text-emerald-900/80 font-medium">
+                            <span id="chunkDetailText">Chunk 0 / 0 • 0.0 MB / 0.0 MB</span>
+                            <span id="chunkSpeedText">0.0 MB/s</span>
+                        </div>
+                    </div>
+
+                    <div id="chunkErrorBox" class="hidden mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"></div>
                 </div>
 
                 <div>
@@ -125,12 +151,148 @@
                     </label>
                 </div>
 
-                <button type="submit"
-                    class="w-full h-11 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <button id="submitReleaseBtn" type="submit"
+                    class="w-full h-11 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
                     <span class="material-symbols-outlined text-[18px]">publish</span>
-                    <span>Simpan Rilis & Terbitkan Update</span>
+                    <span id="submitReleaseBtnText">Simpan Rilis &amp; Terbitkan Update</span>
                 </button>
             </form>
         </div>
     </div>
+
+    <style>
+        @keyframes chunkStripeMove {
+            0% { background-position: 0 0; }
+            100% { background-position: 40px 0; }
+        }
+        .chunk-bar-animated {
+            background-image: linear-gradient(
+                135deg,
+                #002721 25%,
+                #0d6b56 25%,
+                #0d6b56 50%,
+                #fe932c 50%,
+                #fe932c 75%,
+                #0d6b56 75%,
+                #0d6b56 100%
+            );
+            background-size: 40px 40px;
+            animation: chunkStripeMove 1s linear infinite;
+        }
+    </style>
+
+    <script>
+        (function () {
+            const form = document.getElementById('releaseForm');
+            const fileInput = document.getElementById('apk_file');
+            const submitBtn = document.getElementById('submitReleaseBtn');
+            const submitBtnText = document.getElementById('submitReleaseBtnText');
+            const progressCard = document.getElementById('chunkProgressCard');
+            const progressBar = document.getElementById('chunkProgressBar');
+            const percentBadge = document.getElementById('chunkPercentBadge');
+            const statusText = document.getElementById('chunkStatusText');
+            const detailText = document.getElementById('chunkDetailText');
+            const speedText = document.getElementById('chunkSpeedText');
+            const spinner = document.getElementById('chunkSpinner');
+            const errorBox = document.getElementById('chunkErrorBox');
+
+            const CHUNK_SIZE = Math.floor(1.5 * 1024 * 1024); // 1.5 MB per chunk
+            const UPLOAD_URL = @json(route('admin.releases.upload-chunk'));
+            const CSRF_TOKEN = @json(csrf_token());
+
+            let isUploading = false;
+
+            async function uploadSingleChunk(uploadId, chunkIndex, totalChunks, blob, attempt = 1) {
+                const fd = new FormData();
+                fd.append('_token', CSRF_TOKEN);
+                fd.append('upload_id', uploadId);
+                fd.append('chunk_index', String(chunkIndex));
+                fd.append('total_chunks', String(totalChunks));
+                fd.append('chunk', blob, `chunk_${chunkIndex}.part`);
+
+                try {
+                    const res = await fetch(UPLOAD_URL, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json' },
+                        body: fd,
+                        credentials: 'same-origin',
+                    });
+                    if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        throw new Error(errData.message || `HTTP ${res.status}`);
+                    }
+                    return await res.json();
+                } catch (err) {
+                    if (attempt < 3) {
+                        await new Promise((r) => setTimeout(r, 800 * attempt));
+                        return uploadSingleChunk(uploadId, chunkIndex, totalChunks, blob, attempt + 1);
+                    }
+                    throw err;
+                }
+            }
+
+            form.addEventListener('submit', async function (e) {
+                const file = fileInput.files && fileInput.files[0];
+                if (!file) {
+                    return; // Tidak ada file baru, langsung submit metadata form
+                }
+
+                e.preventDefault();
+                if (isUploading) return;
+
+                isUploading = true;
+                errorBox.classList.add('hidden');
+                progressCard.classList.remove('hidden');
+                spinner.classList.remove('hidden');
+                submitBtn.disabled = true;
+                submitBtnText.textContent = 'Sedang Mengunggah APK...';
+
+                const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+                const totalMb = (file.size / 1048576).toFixed(1);
+                const uploadId = 'apk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+                const startTime = Date.now();
+
+                try {
+                    for (let i = 0; i < totalChunks; i++) {
+                        const start = i * CHUNK_SIZE;
+                        const end = Math.min(file.size, start + CHUNK_SIZE);
+                        const blob = file.slice(start, end);
+
+                        statusText.textContent =
+                            i + 1 === totalChunks
+                                ? 'Menggabungkan file APK di server...'
+                                : `Mengunggah ${file.name}...`;
+
+                        await uploadSingleChunk(uploadId, i, totalChunks, blob);
+
+                        const uploadedBytes = end;
+                        const pct = Math.min(100, Math.round((uploadedBytes / file.size) * 100));
+                        const uploadedMb = (uploadedBytes / 1048576).toFixed(1);
+                        const elapsedSec = Math.max(0.2, (Date.now() - startTime) / 1000);
+                        const speedMb = (uploadedBytes / 1048576 / elapsedSec).toFixed(2);
+
+                        progressBar.style.width = pct + '%';
+                        percentBadge.textContent = pct + '%';
+                        detailText.textContent = `Chunk ${i + 1} / ${totalChunks} • ${uploadedMb} MB / ${totalMb} MB`;
+                        speedText.textContent = `${speedMb} MB/s`;
+                    }
+
+                    spinner.classList.add('hidden');
+                    statusText.textContent = '✓ APK selesai diunggah! Menyimpan metadata rilis...';
+                    submitBtnText.textContent = 'Menyimpan Rilis...';
+
+                    // Kosongkan input file agar POST terakhir hanya mengirim metadata (tidak kena 413)
+                    fileInput.value = '';
+                    form.submit();
+                } catch (err) {
+                    isUploading = false;
+                    submitBtn.disabled = false;
+                    submitBtnText.textContent = 'Coba Unggah & Simpan Lagi';
+                    spinner.classList.add('hidden');
+                    errorBox.textContent = 'Gagal mengunggah APK: ' + (err.message || 'Koneksi terputus.');
+                    errorBox.classList.remove('hidden');
+                }
+            });
+        })();
+    </script>
 @endsection

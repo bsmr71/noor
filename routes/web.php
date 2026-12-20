@@ -72,6 +72,7 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     // Manajemen Rilis Aplikasi & Download APK
     Route::get('/releases', [AppReleaseController::class, 'adminIndex'])->name('admin.releases');
     Route::post('/releases', [AppReleaseController::class, 'adminUpdate'])->name('admin.releases.update');
+    Route::post('/releases/upload-chunk', [AppReleaseController::class, 'uploadChunk'])->name('admin.releases.upload-chunk');
 
     // Internal Admin Console AJAX Endpoints (Session Auth + CSRF Protected)
     Route::prefix('internal-api')->group(function () {

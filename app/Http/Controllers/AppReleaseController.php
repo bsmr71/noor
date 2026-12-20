@@ -162,4 +162,82 @@ class AppReleaseController extends Controller
             ->route('admin.releases')
             ->with('success', $message);
     }
+
+    public function uploadChunk(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'upload_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,64}$/'],
+            'chunk_index' => ['required', 'integer', 'min:0'],
+            'total_chunks' => ['required', 'integer', 'min:1', 'max:500'],
+            'chunk' => ['required', 'file', 'max:5120'],
+        ]);
+
+        $uploadId = $validated['upload_id'];
+        $chunkIndex = (int) $validated['chunk_index'];
+        $totalChunks = (int) $validated['total_chunks'];
+
+        $chunkDir = storage_path("app/apk_chunks/{$uploadId}");
+        if (! is_dir($chunkDir)) {
+            mkdir($chunkDir, 0755, true);
+        }
+
+        $request->file('chunk')->move($chunkDir, "part_{$chunkIndex}");
+
+        if ($chunkIndex + 1 < $totalChunks) {
+            return response()->json([
+                'status' => 'chunk_received',
+                'chunk_index' => $chunkIndex,
+                'total_chunks' => $totalChunks,
+            ]);
+        }
+
+        // Assemble all chunks into public/Noor.apk atomically
+        $tempTarget = public_path("Noor.apk.tmp.{$uploadId}");
+        $finalTarget = public_path('Noor.apk');
+
+        $out = fopen($tempTarget, 'wb');
+        if ($out === false) {
+            return response()->json(['status' => 'error', 'message' => 'Gagal membuat file APK sementara.'], 500);
+        }
+
+        try {
+            for ($i = 0; $i < $totalChunks; $i++) {
+                $partPath = "{$chunkDir}/part_{$i}";
+                if (! is_file($partPath)) {
+                    fclose($out);
+                    @unlink($tempTarget);
+
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => "Chunk ke-{$i} tidak ditemukan.",
+                    ], 422);
+                }
+
+                $in = fopen($partPath, 'rb');
+                if ($in !== false) {
+                    stream_copy_to_stream($in, $out);
+                    fclose($in);
+                }
+                @unlink($partPath);
+            }
+        } finally {
+            if (is_resource($out)) {
+                fclose($out);
+            }
+            @rmdir($chunkDir);
+        }
+
+        if (is_file($finalTarget)) {
+            @unlink($finalTarget);
+        }
+        rename($tempTarget, $finalTarget);
+
+        $fileSizeMb = number_format(filesize($finalTarget) / 1048576, 1);
+
+        return response()->json([
+            'status' => 'completed',
+            'file_size_mb' => $fileSizeMb,
+            'message' => "File APK ({$fileSizeMb} MB) berhasil diunggah dan digabungkan.",
+        ]);
+    }
 }
