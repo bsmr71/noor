@@ -34,6 +34,8 @@ import ZakatModal from './src/components/ZakatModal';
 import MasjidModal from './src/components/MasjidModal';
 import PremiumModal from './src/components/PremiumModal';
 import AdzanModal from './src/components/AdzanModal';
+import AmbientBackdrop from './src/components/AmbientBackdrop';
+import LiquidGlassTabBar from './src/components/LiquidGlassTabBar';
 import { mobileApiClient } from './src/services/apiClient';
 import { useKeyboardVisible } from './src/utils/useKeyboardVisible';
 import { playAudioUrl } from './src/utils/audioPlayerService';
@@ -215,7 +217,7 @@ export default function App() {
     initOfflineDirectories();
 
     // Cek pembaruan versi aplikasi terbaru dari server Noor
-    const CURRENT_APP_VERSION_CODE = 9;
+    const CURRENT_APP_VERSION_CODE = 10;
     mobileApiClient
       .getAppVersion()
       .then((res) => {
@@ -449,7 +451,7 @@ export default function App() {
             platform: Platform.OS,
             role: userProfile?.role || 'jamaah',
             city: currentCity?.name || 'Jakarta',
-            app_version: '1.0.9',
+            app_version: '1.1.0',
           },
           userProfile?.token || null
         )
@@ -605,8 +607,9 @@ export default function App() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.surfaceDim }]}>
+      <AmbientBackdrop isDarkMode={isDarkMode} />
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surfaceDim }]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: 'transparent' }]}>
         {/* Main Active Screen */}
         <View style={styles.screenContainer}>
           {activeTab === 'home' && (
@@ -669,39 +672,14 @@ export default function App() {
           )}
         </View>
 
-        {/* Bottom Native Tab Bar (hidden when soft keyboard is open) */}
+        {/* iOS 26/27 Floating Liquid Glass Tab Bar (hidden when soft keyboard is open) */}
         {!isKeyboardVisible && (
-          <View style={[styles.bottomNav, { backgroundColor: theme.navBg, borderTopColor: theme.navBorder }]}>
-            {navItems.map((item) => {
-              const isActive = activeTab === item.key;
-              const activeColor = isDarkMode ? '#34d399' : Colors.primary;
-              const inactiveColor = isDarkMode ? '#64748b' : '#9ca3af';
-              return (
-                <TouchableOpacity
-                  key={item.key}
-                  style={styles.navItem}
-                  onPress={() => setActiveTab(item.key)}
-                  activeOpacity={0.7}
-                >
-                  <MaterialCommunityIcons
-                    name={isActive ? item.activeIcon : item.icon}
-                    size={22}
-                    color={isActive ? activeColor : inactiveColor}
-                  />
-                  <Text
-                    style={[
-                      styles.navLabel,
-                      { color: inactiveColor },
-                      isActive && { color: activeColor, fontWeight: 'bold' },
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                  {isActive && <View style={[styles.activeDot, { backgroundColor: Colors.secondary }]} />}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <LiquidGlassTabBar
+            items={navItems}
+            activeKey={activeTab}
+            onSelect={setActiveTab}
+            isDarkMode={isDarkMode}
+          />
         )}
 
         {/* City Selection Modal */}

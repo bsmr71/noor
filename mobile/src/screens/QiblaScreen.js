@@ -18,7 +18,7 @@ import { getKemenagPrayerSchedule } from '../services/prayerService';
 
 const { width } = Dimensions.get('window');
 
-export default function QiblaScreen({ currentCity, onOpenCityModal, onOpenCalendarModal }) {
+export default function QiblaScreen({ currentCity, onOpenCityModal, onOpenCalendarModal, isDarkMode = false }) {
   const [dayTab, setDayTab] = useState('hari-ini');
   const [dayTimings, setDayTimings] = useState(currentCity?.timings);
   const [daySource, setDaySource] = useState('Resmi Kemenag RI (Bimas Islam)');
@@ -165,9 +165,17 @@ export default function QiblaScreen({ currentCity, onOpenCityModal, onOpenCalend
   ];
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+    <ScrollView style={[styles.container, { backgroundColor: 'transparent' }]} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       {/* Top Location Bar */}
-      <View style={styles.locationCard}>
+      <View
+        style={[
+          styles.locationCard,
+          isDarkMode && {
+            backgroundColor: 'rgba(14, 31, 37, 0.74)',
+            borderColor: 'rgba(167, 243, 208, 0.2)',
+          },
+        ]}
+      >
         <View style={styles.locIcon}>
           <Ionicons name="location-sharp" size={20} color={Colors.primary} />
         </View>
@@ -189,7 +197,15 @@ export default function QiblaScreen({ currentCity, onOpenCityModal, onOpenCalend
       </View>
 
       {/* Compass Dial Card */}
-      <View style={styles.compassCard}>
+      <View
+        style={[
+          styles.compassCard,
+          isDarkMode && {
+            backgroundColor: 'rgba(14, 31, 37, 0.76)',
+            borderColor: 'rgba(167, 243, 208, 0.22)',
+          },
+        ]}
+      >
         {/* Top Sensor & Calibration Row */}
         <View style={styles.compassTopMeta}>
           <View style={styles.sensorStatusPill}>
@@ -405,21 +421,21 @@ export default function QiblaScreen({ currentCity, onOpenCityModal, onOpenCalend
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8faf9',
+    backgroundColor: 'transparent',
   },
   content: {
-    paddingBottom: 100,
+    paddingBottom: 120,
     paddingHorizontal: 16,
     paddingTop: 12,
   },
   locationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.76)',
+    borderRadius: 22,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8e5',
+    borderColor: 'rgba(255, 255, 255, 0.92)',
     gap: 12,
     marginBottom: 12,
   },
@@ -464,12 +480,12 @@ const styles = StyleSheet.create({
     color: '#002721',
   },
   compassCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    borderRadius: 28,
     padding: 18,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8e5',
+    borderColor: 'rgba(255, 255, 255, 0.94)',
     marginBottom: 16,
   },
   compassOuter: {

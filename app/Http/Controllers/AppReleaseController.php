@@ -35,11 +35,11 @@ class AppReleaseController extends Controller
         $fileSizeMb = $apkExists ? number_format(filesize($apkPath) / 1048576, 1) : null;
 
         return [
-            'version' => (string) AppSetting::get('app_release_version', '1.0.9'),
-            'version_code' => (int) AppSetting::get('app_release_version_code', 9),
+            'version' => (string) AppSetting::get('app_release_version', '1.1.0'),
+            'version_code' => (int) AppSetting::get('app_release_version_code', 10),
             'changelog' => (string) AppSetting::get(
                 'app_release_changelog',
-                "• 4 Pilihan Font Kaligrafi Al-Qur'an offline (Scheherazade, Amiri, Noto Naskh, Lateef) + pengatur ukuran A-/A+\n• Penanda Bookmark & Terakhir Dibaca dengan notifikasi instan dan auto-scroll presisi ke ayat\n• Gestur tarik ke atas di akhir surah dengan animasi transisi otomatis ke Surah berikutnya\n• Perbaikan total akurasi Kompas Kiblat menggunakan sensor True North terkompensasi & panduan kalibrasi angka 8\n• Audio Adzan native persisten, Push Notification FCM v1 & jadwal sholat Kemenag RI"
+                "• Redesain menyeluruh UI ke gaya iOS 26/27 Liquid Glass (Frosted BlurView + Specular Border + Ambient Mesh Glow)\n• Floating Liquid Glass Capsule Tab Bar baru dengan animasi sliding glass lens & haptic feedback\n• Perbaikan total Header Beranda 2-tier anti-potong untuk nama kecamatan/kota panjang & profil Admin\n• Penyelarasan tema Liquid Glass & Dark Mode penuh di seluruh 5 tab (Beranda, Al-Qur'an, Katalog, Kiblat, Dzikir)\n• 4 Font Kaligrafi Al-Qur'an offline, Pull-Up Surah berikutnya & Kompas Kiblat True North"
             ),
             'force_update' => (bool) AppSetting::get('app_release_force_update', false),
             'download_url' => (string) AppSetting::get('app_release_download_url', ''),

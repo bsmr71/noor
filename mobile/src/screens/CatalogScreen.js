@@ -808,7 +808,7 @@ export default function CatalogScreen({ userProfile, initialCategory = 'all' }) 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8faf9',
+    backgroundColor: 'transparent',
   },
   topHeader: {
     paddingHorizontal: 16,
@@ -911,7 +911,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 90,
+    paddingBottom: 120,
   },
   assuranceCard: {
     backgroundColor: Colors.primary,

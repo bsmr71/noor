@@ -15,8 +15,9 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
+import { Colors, getThemeColors } from '../theme/colors';
 import { Fonts } from '../theme/fonts';
+import LiquidGlassCard from '../components/LiquidGlassCard';
 import { getHijriDate, getIndonesianDayDate, getCurrentPrayerStatus } from '../utils/prayerCalculator';
 import { playAudioUrl, stopCurrentAudio } from '../utils/audioPlayerService';
 import { mobileApiClient, ADMIN_CONSOLE_URL } from '../services/apiClient';
@@ -417,96 +418,77 @@ export default function HomeScreen({
   };
 
   const userName = userProfile?.isLoggedIn ? userProfile.name.split(' ')[0] : (userProfile?.name || 'Hamba Allah');
+  const theme = getThemeColors(isDarkMode);
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-      {/* 1. Header Bar */}
-      <View style={styles.header}>
-        <View style={styles.headerBrand}>
-          <Image
-            source={{
-              uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4isJxxQX51GcSPVfWEtdXbvKNBarrAQtge0W6b0VPuTT4_SyEwFmAd6nR272ds2xAFAlYD9bU5eq08faBbvFhjjDhKi3bUYxKCzVcy8gAyyG4jPo9T4n4yCARSuWfeEP5H8alnhFtY_nSoMub4j4Z84EK8nk_WEsjhlUod8kVNjex7-y_Dbdw6QFAi2PMRXWiG8k_apdI0WyTZKgs6ucLIV9e_WJrvoZ3h9IA6j4',
-            }}
-            style={styles.logoImg}
-            resizeMode="contain"
-          />
-          <View>
-            <Text style={styles.brandTitle}>Noor</Text>
-            <Text style={styles.brandSubtitle}>Beranda</Text>
+    <ScrollView style={[styles.container, { backgroundColor: 'transparent' }]} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      {/* 1. 2-Tier Anti-Clip Liquid Glass Header */}
+      <View style={styles.glassHeaderWrap}>
+        {/* Row 1: Brand + Compact Glass Action Buttons (ZERO OVERFLOW) */}
+        <View style={styles.header}>
+          <View style={styles.headerBrand}>
+            <View style={[styles.logoGlassBadge, isDarkMode && { borderColor: 'rgba(167,243,208,0.28)' }]}>
+              <Image
+                source={{
+                  uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4isJxxQX51GcSPVfWEtdXbvKNBarrAQtge0W6b0VPuTT4_SyEwFmAd6nR272ds2xAFAlYD9bU5eq08faBbvFhjjDhKi3bUYxKCzVcy8gAyyG4jPo9T4n4yCARSuWfeEP5H8alnhFtY_nSoMub4j4Z84EK8nk_WEsjhlUod8kVNjex7-y_Dbdw6QFAi2PMRXWiG8k_apdI0WyTZKgs6ucLIV9e_WJrvoZ3h9IA6j4',
+                }}
+                style={styles.logoImg}
+                resizeMode="contain"
+              />
+            </View>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[styles.brandTitle, { color: theme.onSurface }]} numberOfLines={1}>Noor</Text>
+              <Text style={[styles.brandSubtitle, { color: theme.onSurfaceVariant }]} numberOfLines={1}>Islamic Sanctuary</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={[styles.themeToggleBtn, isDarkMode && styles.themeToggleBtnDark]}
-            onPress={onToggleDarkMode}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name={isDarkMode ? 'sunny' : 'moon'}
-              size={15}
-              color={isDarkMode ? '#fbbf24' : '#0f3e36'}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={[styles.cityPill, isDarkMode && styles.cityPillDark]} onPress={onOpenCityModal} activeOpacity={0.8}>
-            <Ionicons name="navigate-circle-outline" size={15} color={Colors.secondary} />
-            <Text style={[styles.cityName, isDarkMode && styles.textWhite]} numberOfLines={1}>
-              {currentCity?.name || 'Jakarta'}
-            </Text>
-          </TouchableOpacity>
-
-          {!userProfile?.isLoggedIn ? (
+          <View style={styles.headerActions}>
             <TouchableOpacity
-              style={styles.headerAuthPill}
-              onPress={() => onOpenAuthModal && onOpenAuthModal('login')}
-              activeOpacity={0.8}
+              style={[
+                styles.glassIconBtn,
+                { backgroundColor: theme.glassBgStrong, borderColor: theme.glassBorder },
+              ]}
+              onPress={onToggleDarkMode}
+              activeOpacity={0.75}
             >
-              <MaterialCommunityIcons name="account-arrow-right-outline" size={15} color={Colors.primary} />
-              <Text style={styles.headerAuthPillText}>Masuk / Daftar</Text>
+              <Ionicons
+                name={isDarkMode ? 'sunny' : 'moon'}
+                size={16}
+                color={isDarkMode ? '#fbbf24' : '#003830'}
+              />
             </TouchableOpacity>
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {/* Role Indicator Badge */}
-              {userProfile?.role === 'admin' ? (
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: '#fff4e5',
-                    borderColor: '#fe932c',
-                    borderWidth: 1,
-                    borderRadius: 12,
-                    paddingHorizontal: 7,
-                    paddingVertical: 3.5,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 3,
-                  }}
-                  onPress={() => Linking.openURL(ADMIN_CONSOLE_URL)}
-                  activeOpacity={0.8}
-                >
-                  <MaterialCommunityIcons name="shield-crown" size={13} color="#904d00" />
-                  <Text style={{ fontSize: 9.5, fontWeight: 'bold', color: '#904d00' }}>ADMIN</Text>
-                </TouchableOpacity>
-              ) : (
-                <View
-                  style={{
-                    backgroundColor: '#e6f4f1',
-                    borderColor: '#0f3e36',
-                    borderWidth: 1,
-                    borderRadius: 12,
-                    paddingHorizontal: 7,
-                    paddingVertical: 3.5,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 3,
-                  }}
-                >
-                  <MaterialCommunityIcons name="account-check" size={13} color="#0f3e36" />
-                  <Text style={{ fontSize: 9.5, fontWeight: 'bold', color: '#0f3e36' }}>JAMAAH</Text>
-                </View>
-              )}
 
-              <TouchableOpacity style={styles.profileBtn} onPress={onOpenProfileModal} activeOpacity={0.8}>
+            <TouchableOpacity
+              style={[
+                styles.glassIconBtn,
+                { backgroundColor: theme.glassBgStrong, borderColor: theme.glassBorder },
+              ]}
+              onPress={() =>
+                onTestAdzan
+                  ? onTestAdzan(prayerStatus.nextPrayer || 'Dzuhur')
+                  : Alert.alert('Notifikasi Adzan', 'Pengingat adzan aktif untuk 5 waktu sholat.')
+              }
+              activeOpacity={0.75}
+            >
+              <MaterialCommunityIcons
+                name="bell-ring-outline"
+                size={17}
+                color={isDarkMode ? '#e2e8f0' : '#003830'}
+              />
+              <View style={styles.notificationDot} />
+            </TouchableOpacity>
+
+            {!userProfile?.isLoggedIn ? (
+              <TouchableOpacity
+                style={[styles.headerAuthPill, isDarkMode && { backgroundColor: 'rgba(16,185,129,0.2)', borderColor: 'rgba(52,211,153,0.4)' }]}
+                onPress={() => onOpenAuthModal && onOpenAuthModal('login')}
+                activeOpacity={0.8}
+              >
+                <MaterialCommunityIcons name="account-arrow-right-outline" size={14} color={isDarkMode ? '#34d399' : Colors.primary} />
+                <Text style={[styles.headerAuthPillText, isDarkMode && { color: '#34d399' }]}>Masuk</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity style={styles.profileBtn} onPress={() => onOpenProfileModal('profil')} activeOpacity={0.8}>
                 <Image
                   source={{
                     uri:
@@ -515,56 +497,62 @@ export default function HomeScreen({
                   }}
                   style={styles.profileAvatar}
                 />
-                <View style={styles.profileActiveDot} />
+                {userProfile?.role === 'admin' ? (
+                  <View style={styles.profileCrownBadge}>
+                    <MaterialCommunityIcons name="crown" size={9} color="#78350f" />
+                  </View>
+                ) : (
+                  <View style={styles.profileActiveDot} />
+                )}
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.headerLogoutBtn}
-                onPress={onLogout}
-                activeOpacity={0.7}
-              >
-                <MaterialCommunityIcons name="logout" size={16} color="#d32f2f" />
-              </TouchableOpacity>
-            </View>
-          )}
+            )}
+          </View>
         </View>
+
+        {/* Row 2: Full-Width Location & Hijri Liquid Glass Pill (Long kecamatan name fits cleanly!) */}
+        <LiquidGlassCard
+          isDarkMode={isDarkMode}
+          radius={20}
+          intensity={36}
+          style={{ marginHorizontal: 16, marginTop: 4 }}
+          contentStyle={styles.locHijriStripInner}
+        >
+          <TouchableOpacity
+            style={styles.locStripLeft}
+            onPress={onOpenCityModal}
+            activeOpacity={0.75}
+          >
+            <View style={styles.locDotWrap}>
+              <Ionicons name="navigate" size={11} color="#fe932c" />
+            </View>
+            <Text style={[styles.locStripCity, { color: theme.onSurface }]} numberOfLines={1}>
+              {currentCity?.locationDetail || currentCity?.name || 'Jakarta'}
+            </Text>
+            <Ionicons name="chevron-down" size={13} color={theme.onSurfaceVariant} />
+          </TouchableOpacity>
+
+          <View style={[styles.locHijriDivider, { backgroundColor: theme.glassInnerBorder }]} />
+
+          <TouchableOpacity
+            style={styles.hijriStripRight}
+            onPress={onOpenCalendarModal}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.hijriStripText} numberOfLines={1}>
+              {hijriDate}
+            </Text>
+            <Ionicons name="chevron-forward" size={13} color="#fe932c" />
+          </TouchableOpacity>
+        </LiquidGlassCard>
       </View>
 
-      {/* 2. Top Hijri & Context Strip - Luxury Redesign */}
+      {/* 2. Sleek Greeting & Context Strip */}
       <View style={styles.contextStrip}>
-        <View style={{ flex: 1, marginRight: 8 }}>
-          <View style={styles.hijriRow}>
-            <TouchableOpacity
-              style={styles.hijriBadge}
-              onPress={onOpenCalendarModal}
-              activeOpacity={0.7}
-            >
-              <MaterialCommunityIcons name="calendar-month" size={14} color={Colors.secondary} />
-              <Text style={styles.hijriText}>{hijriDate}</Text>
-              <Text style={{ color: Colors.secondary, opacity: 0.5 }}>•</Text>
-              <Text style={styles.fridayBadgeText}>
-                {isFriday ? "Jum'at Berkah 🕌" : indonesianDate.dayName}
-              </Text>
-              <MaterialCommunityIcons name="chevron-right" size={13} color={Colors.secondary} style={{ marginLeft: 2 }} />
-            </TouchableOpacity>
-          </View>
+        <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <Text style={styles.greetingText}>
+            <Text style={[styles.greetingText, { color: theme.onSurface }]}>
               Assalamu'alaikum, <Text style={{ color: Colors.secondary }}>{userName}</Text>
             </Text>
-            {userProfile?.role === 'admin' ? (
-              <View style={{ backgroundColor: '#fef3c7', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, borderWidth: 1, borderColor: '#f59e0b' }}>
-                <Text style={{ fontSize: 9.5, fontWeight: 'bold', color: '#92400e' }}>👑 Super Admin</Text>
-              </View>
-            ) : userProfile?.role === 'ustadz' ? (
-              <View style={{ backgroundColor: '#ccfbf1', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, borderWidth: 1, borderColor: '#2dd4bf' }}>
-                <Text style={{ fontSize: 9.5, fontWeight: 'bold', color: '#115e59' }}>🎓 Ustadz / Qori</Text>
-              </View>
-            ) : (
-              <View style={{ backgroundColor: '#dcfce7', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, borderWidth: 1, borderColor: '#86efac' }}>
-                <Text style={{ fontSize: 9.5, fontWeight: 'bold', color: '#166534' }}>🕌 Jamaah Aktif</Text>
-              </View>
-            )}
             {userProfile?.is_premium && (
               <TouchableOpacity
                 onPress={onOpenPremiumModal}
@@ -572,63 +560,48 @@ export default function HomeScreen({
                 style={{ backgroundColor: '#002721', paddingHorizontal: 7, paddingVertical: 1.5, borderRadius: 6, borderWidth: 1, borderColor: '#fe932c', flexDirection: 'row', alignItems: 'center', gap: 3 }}
               >
                 <MaterialCommunityIcons name="crown" size={10} color="#fe932c" />
-                <Text style={{ fontSize: 9.5, fontWeight: 'bold', color: '#fe932c' }}>Noor+ Bebas Iklan</Text>
+                <Text style={{ fontSize: 9.5, fontWeight: 'bold', color: '#fe932c' }}>Noor+</Text>
               </TouchableOpacity>
             )}
           </View>
-          <Text style={styles.spiritualPrompt}>
+          <Text style={[styles.spiritualPrompt, { color: theme.onSurfaceVariant }]}>
             {apiPrompt ||
               (isFriday
                 ? '✨ Perbanyak sholawat & tilawah Surah Al-Kahf di hari mulia ini.'
-                : '✨ Semoga setiap ikhtiar ibadah & ikhtiar hari ini diberkahi Allah.')}
+                : '✨ Semoga setiap ikhtiar ibadah hari ini diberkahi Allah.')}
           </Text>
-        </View>
-
-        <View style={styles.topIconGroup}>
-          <TouchableOpacity
-            style={styles.topCircleBtn}
-            activeOpacity={0.8}
-            onPress={() => onTestAdzan ? onTestAdzan(prayerStatus.nextPrayer || 'Dzuhur') : Alert.alert('Notifikasi Adzan', 'Pengingat adzan aktif untuk 5 waktu sholat.')}
-          >
-            <MaterialCommunityIcons name="bell-ring-outline" size={18} color="#002721" />
-            <View style={styles.notificationDot} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.topCircleBtn}
-            activeOpacity={0.8}
-            onPress={() => onNavigateTab && onNavigateTab('quran')}
-          >
-            <MaterialCommunityIcons name="bookmark-outline" size={18} color="#002721" />
-          </TouchableOpacity>
         </View>
       </View>
 
-      {/* Admin Privilege Banner (Only rendered when logged in with Role Admin) */}
+      {/* Compact 1-Line Admin Liquid Glass Action Strip */}
       {userProfile?.role === 'admin' && (
-        <View style={{ marginHorizontal: 16, marginBottom: 14, backgroundColor: '#fffbeb', borderRadius: 16, padding: 14, borderWidth: 1.5, borderColor: '#fde68a', shadowColor: '#f59e0b', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 3 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <MaterialCommunityIcons name="shield-crown" size={18} color="#b45309" />
-              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#92400e' }}>Mode Administrator Aktif</Text>
+        <LiquidGlassCard
+          isDarkMode={isDarkMode}
+          variant="gold"
+          radius={18}
+          intensity={30}
+          style={{ marginHorizontal: 16, marginBottom: 14 }}
+          contentStyle={styles.adminCompactStrip}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+            <View style={styles.adminCompactIcon}>
+              <MaterialCommunityIcons name="shield-crown" size={15} color="#b45309" />
             </View>
-            <View style={{ backgroundColor: '#f59e0b', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 }}>
-              <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#ffffff' }}>FULL ACCESS</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.adminCompactTitle, isDarkMode && { color: '#fde68a' }]} numberOfLines={1}>
+                Mode Super Admin
+              </Text>
             </View>
           </View>
-          <Text style={{ fontSize: 11, color: '#78350f', lineHeight: 15, marginBottom: 10 }}>
-            Akun Anda memiliki izin Super Admin untuk mengelola syiar, hisab sholat Kemenag, dan membuka Noor Console backend.
-          </Text>
           <TouchableOpacity
-            style={{ backgroundColor: '#b45309', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            style={styles.adminCompactBtn}
             onPress={() => Linking.openURL(ADMIN_CONSOLE_URL)}
             activeOpacity={0.8}
           >
-            <MaterialCommunityIcons name="monitor-dashboard" size={15} color="#ffffff" />
-            <Text style={{ fontSize: 11.5, fontWeight: 'bold', color: '#ffffff' }}>Buka Noor Console Admin</Text>
-            <MaterialCommunityIcons name="arrow-top-right" size={14} color="#ffffff" />
+            <Text style={styles.adminCompactBtnText}>Noor Console</Text>
+            <MaterialCommunityIcons name="arrow-top-right" size={13} color="#ffffff" />
           </TouchableOpacity>
-        </View>
+        </LiquidGlassCard>
       )}
 
       {/* Ustadz / Qori Role Banner */}
@@ -1334,27 +1307,143 @@ export default function HomeScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8faf9',
+    backgroundColor: 'transparent',
   },
   content: {
-    paddingBottom: 90,
+    paddingBottom: 120,
+  },
+  glassHeaderWrap: {
+    paddingBottom: 6,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 10,
+    paddingBottom: 6,
+    gap: 10,
   },
   headerBrand: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  logoGlassBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: '#003830',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.65)',
+    overflow: 'hidden',
   },
   logoImg: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
+  },
+  glassIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    position: 'relative',
+  },
+  profileCrownBadge: {
+    position: 'absolute',
+    bottom: -1,
+    right: -1,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#fbbf24',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
+  },
+  locHijriStripInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 8,
+  },
+  locStripLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  locDotWrap: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(254, 147, 44, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  locStripCity: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  locHijriDivider: {
+    width: 1,
+    height: 16,
+  },
+  hijriStripRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 0,
+  },
+  hijriStripText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#e67e17',
+  },
+  adminCompactStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 10,
+  },
+  adminCompactIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: 'rgba(245, 158, 11, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adminCompactTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#92400e',
+  },
+  adminCompactBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#b45309',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  adminCompactBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
   },
   brandTitle: {
     fontSize: 20,

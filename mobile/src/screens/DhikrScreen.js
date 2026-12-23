@@ -11,7 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { Colors } from '../theme/colors';
 import { DHIKR_COLLECTIONS, DOA_CATEGORIES } from '../data/dhikrData';
 
-export default function DhikrScreen() {
+export default function DhikrScreen({ isDarkMode = false }) {
   const [activeTab, setActiveTab] = useState('tasbih'); // 'tasbih' | 'doa'
   const [selectedCollectionIdx, setSelectedCollectionIdx] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -80,17 +80,22 @@ export default function DhikrScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={[styles.container, { backgroundColor: 'transparent' }]} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Dzikir, Tasbih & Doa Harian</Text>
-        <Text style={styles.headerSub}>
+        <Text style={[styles.headerTitle, isDarkMode && { color: '#f0fdf9' }]}>Dzikir, Tasbih & Doa Harian</Text>
+        <Text style={[styles.headerSub, isDarkMode && { color: '#8fa9a2' }]}>
           Wirid Ba'da Sholat, Al-Ma'tsurat Pagi & Petang Sesuai Sunnah
         </Text>
       </View>
 
       {/* Main Segmented Switcher: Tasbih Digital vs Kumpulan Doa */}
-      <View style={styles.mainSwitch}>
+      <View
+        style={[
+          styles.mainSwitch,
+          isDarkMode && { backgroundColor: 'rgba(14, 31, 37, 0.72)', borderColor: 'rgba(167, 243, 208, 0.18)', borderWidth: 1 },
+        ]}
+      >
         <TouchableOpacity
           style={[styles.switchBtn, activeTab === 'tasbih' && styles.switchBtnActive]}
           onPress={() => setActiveTab('tasbih')}
@@ -144,7 +149,15 @@ export default function DhikrScreen() {
           </ScrollView>
 
           {/* Dhikr Card */}
-          <View style={styles.card}>
+          <View
+            style={[
+              styles.card,
+              isDarkMode && {
+                backgroundColor: 'rgba(14, 31, 37, 0.76)',
+                borderColor: 'rgba(167, 243, 208, 0.2)',
+              },
+            ]}
+          >
             <View style={styles.cardTopBar}>
               <View style={styles.categoryBadge}>
                 <Text style={styles.categoryText}>
@@ -174,9 +187,9 @@ export default function DhikrScreen() {
               </View>
             </View>
 
-            <Text style={styles.arabicText}>{currentItem.arabic}</Text>
+            <Text style={[styles.arabicText, isDarkMode && { color: '#f0fdf9' }]}>{currentItem.arabic}</Text>
             <Text style={styles.latinText}>{currentItem.latin}</Text>
-            <Text style={styles.transText}>"{currentItem.translation}"</Text>
+            <Text style={[styles.transText, isDarkMode && { color: '#cbd5e1' }]}>"{currentItem.translation}"</Text>
 
             {currentItem.source && (
               <View style={styles.sourcePill}>
@@ -186,21 +199,27 @@ export default function DhikrScreen() {
             )}
           </View>
 
-          {/* Big Counter Button */}
+          {/* Big Crystal Glass Counter Button */}
           <View style={styles.counterSection}>
             <TouchableOpacity
-              style={styles.counterCircleOuter}
+              style={[
+                styles.counterCircleOuter,
+                isDarkMode && {
+                  backgroundColor: 'rgba(6, 78, 59, 0.55)',
+                  borderColor: '#34d399',
+                },
+              ]}
               activeOpacity={0.85}
               onPress={handleTap}
             >
               <View style={styles.counterCircleInner}>
-                <Text style={styles.counterStepLabel}>
+                <Text style={[styles.counterStepLabel, isDarkMode && { color: '#a7f3d0' }]}>
                   LANGKAH {currentStepIndex + 1}/{collection.items.length}
                 </Text>
-                <Text style={styles.counterNumber}>{count}</Text>
+                <Text style={[styles.counterNumber, isDarkMode && { color: '#ffffff' }]}>{count}</Text>
                 <View style={styles.tapPrompt}>
-                  <MaterialCommunityIcons name="gesture-tap" size={14} color="#6f7975" />
-                  <Text style={styles.tapPromptText}>Ketuk di Sini</Text>
+                  <MaterialCommunityIcons name="gesture-tap" size={14} color={isDarkMode ? '#a7f3d0' : '#6f7975'} />
+                  <Text style={[styles.tapPromptText, isDarkMode && { color: '#a7f3d0' }]}>Ketuk di Sini</Text>
                 </View>
                 <Text style={styles.counterProgressText}>
                   Target: {target}x ({progressPercent}%)
@@ -285,21 +304,21 @@ export default function DhikrScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8faf9' },
-  content: { padding: 16, paddingBottom: 100 },
+  container: { flex: 1, backgroundColor: 'transparent' },
+  content: { padding: 16, paddingBottom: 120 },
   header: { marginBottom: 12 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#002721', fontFamily: 'serif' },
   headerSub: { fontSize: 11.5, color: '#6f7975', marginTop: 2 },
-  mainSwitch: { flexDirection: 'row', backgroundColor: '#e9efec', borderRadius: 14, padding: 4, marginBottom: 14 },
-  switchBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderRadius: 10 },
+  mainSwitch: { flexDirection: 'row', backgroundColor: 'rgba(255, 255, 255, 0.72)', borderRadius: 18, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
+  switchBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 14 },
   switchBtnActive: { backgroundColor: '#002721' },
   switchText: { fontSize: 12, fontWeight: '700', color: '#002721' },
   switchTextActive: { color: '#ffffff' },
-  seqChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#d1d5db' },
+  seqChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   seqChipActive: { backgroundColor: '#fe932c', borderColor: '#fe932c' },
   seqChipText: { fontSize: 11.5, fontWeight: '700', color: '#002721' },
   seqChipTextActive: { color: '#002721' },
-  card: { backgroundColor: '#ffffff', borderRadius: 22, padding: 20, borderWidth: 1, borderColor: '#e2e8e5', alignItems: 'center', marginBottom: 20 },
+  card: { backgroundColor: 'rgba(255, 255, 255, 0.76)', borderRadius: 26, padding: 20, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.92)', alignItems: 'center', marginBottom: 20 },
   cardTopBar: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', alignItems: 'center', marginBottom: 16 },
   categoryBadge: { backgroundColor: '#00272112', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, maxWidth: '75%' },
   categoryText: { fontSize: 10.5, fontWeight: '700', color: '#002721' },

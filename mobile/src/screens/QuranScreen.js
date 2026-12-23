@@ -657,9 +657,17 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
   };
 
   return (
-    <View style={[styles.container, isDarkMode && { backgroundColor: '#070c12' }]}>
+    <View style={[styles.container, { backgroundColor: 'transparent' }]}>
       {/* Header Search & Title */}
-      <View style={[styles.header, isDarkMode && { backgroundColor: '#0d1620', borderBottomColor: '#1e293b' }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: isDarkMode ? 'rgba(10, 24, 29, 0.72)' : 'rgba(255, 255, 255, 0.74)',
+            borderBottomColor: isDarkMode ? 'rgba(167, 243, 208, 0.16)' : 'rgba(255, 255, 255, 0.9)',
+          },
+        ]}
+      >
         <Text style={[styles.headerTitle, isDarkMode && { color: '#f8fafc' }]}>Al-Qur'an Al-Karim</Text>
         <Text style={[styles.headerSub, isDarkMode && { color: '#94a3b8' }]}>
           114 Surah • Terjemahan Kemenag RI, Tajwid Warna & Tafsir
@@ -1577,17 +1585,17 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 16,
-    paddingBottom: 100,
+    paddingBottom: 120,
     gap: 10,
   },
   surahItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.76)',
+    borderRadius: 22,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8e5',
+    borderColor: 'rgba(255, 255, 255, 0.92)',
     gap: 14,
   },
   numBadge: {
