@@ -217,7 +217,7 @@ export default function App() {
     initOfflineDirectories();
 
     // Cek pembaruan versi aplikasi terbaru dari server Noor
-    const CURRENT_APP_VERSION_CODE = 10;
+    const CURRENT_APP_VERSION_CODE = 11;
     mobileApiClient
       .getAppVersion()
       .then((res) => {
@@ -369,7 +369,7 @@ export default function App() {
   });
   const [profileFocusPrayer, setProfileFocusPrayer] = useState(null);
   const [preAdzanMinutes, setPreAdzanMinutes] = useState(0);
-  const [overrideSilentMode, setOverrideSilentMode] = useState(false);
+  const [overrideSilentMode, setOverrideSilentMode] = useState(true);
   const [deviceId, setDeviceId] = useState('');
   const [adzanModal, setAdzanModal] = useState({
     visible: false,
@@ -451,7 +451,7 @@ export default function App() {
             platform: Platform.OS,
             role: userProfile?.role || 'jamaah',
             city: currentCity?.name || 'Jakarta',
-            app_version: '1.1.0',
+            app_version: '1.1.1',
           },
           userProfile?.token || null
         )
@@ -512,15 +512,28 @@ export default function App() {
     });
   };
 
+  // Schedule native Android AlarmManager ONLY when timings/city/muadzin/enabled actually changes
+  // (NEVER inside a 5-second interval — cancelling & rescheduling every 5s causes OEM AlarmManager throttling!)
+  const prayerTimingsSignature = currentCity?.timings
+    ? `${currentCity.timings.subuh}|${currentCity.timings.dzuhur}|${currentCity.timings.ashar}|${currentCity.timings.maghrib}|${currentCity.timings.isya}`
+    : '';
+
+  useEffect(() => {
+    if (!currentCity?.timings) return;
+    scheduleNativePrayerAlarms(
+      currentCity.timings,
+      currentCity.name || 'Jakarta',
+      selectedMuadzin?.id || 'mulla',
+      adzanReminder
+    );
+  }, [prayerTimingsSignature, currentCity?.name, selectedMuadzin?.id, adzanReminder]);
+
   // Monitor Prayer Times & Update Status Bar Countdown Notification
   useEffect(() => {
     if (!currentCity?.timings) return;
 
     const checkPrayerTimes = () => {
       const now = new Date();
-      const currentH = String(now.getHours()).padStart(2, '0');
-      const currentM = String(now.getMinutes()).padStart(2, '0');
-      const currentHHMM = `${currentH}:${currentM}`;
       const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 
       // Deteksi pergantian hari untuk recalculate jadwal sholat matahari
@@ -535,15 +548,7 @@ export default function App() {
       const status = getCurrentPrayerStatus(currentCity.timings, now);
       updatePrayerCountdownNotification(status, currentCity.name || 'Jakarta', statusBarCountdownEnabled, currentCity.timings);
 
-      // 2. Schedule native alarm in Android AlarmManager (tetap berbunyi walau layar mati / HP di kantong)
-      scheduleNativePrayerAlarms(
-        currentCity.timings,
-        currentCity.name || 'Jakarta',
-        selectedMuadzin?.id || 'mulla',
-        adzanReminder
-      );
-
-      // 3. Check Adzan Arrival in Foreground
+      // 2. Check Adzan Arrival in Foreground
       if (!adzanReminder) return;
 
       const prayers = [

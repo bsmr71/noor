@@ -137,6 +137,14 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                 } catch (se: SecurityException) {
                     // Fallback below
                 }
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, broadcastPendingIntent)
+                        return
+                    }
+                } catch (se: SecurityException) {
+                    // Fallback below
+                }
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -331,7 +339,7 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                     }
                 }
             }
-            editor.apply()
+            editor.commit()
             rescheduleSavedAlarms(context)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -523,7 +531,7 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                     editor.putString("timing_$k", timings.getString(k))
                 }
             }
-            editor.apply()
+            editor.commit()
 
             if (!isEnabled) {
                 cancelAllAlarms(context)

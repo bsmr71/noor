@@ -1163,10 +1163,10 @@ export default function ProfileModal({
                 <View style={styles.settingRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.settingTitle}>Versi Aplikasi Noor</Text>
-                    <Text style={styles.settingDesc}>v1.1.0 (Build 10) • iOS 26/27 Liquid Glass UI Edition</Text>
+                    <Text style={styles.settingDesc}>v1.1.1 (Build 11) • Perbaikan Alarm Adzan Anti-Blokir &amp; Liquid Glass</Text>
                   </View>
                   <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.1.0</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.1.1</Text>
                   </View>
                 </View>
 

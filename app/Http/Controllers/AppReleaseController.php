@@ -35,11 +35,11 @@ class AppReleaseController extends Controller
         $fileSizeMb = $apkExists ? number_format(filesize($apkPath) / 1048576, 1) : null;
 
         return [
-            'version' => (string) AppSetting::get('app_release_version', '1.1.0'),
-            'version_code' => (int) AppSetting::get('app_release_version_code', 10),
+            'version' => (string) AppSetting::get('app_release_version', '1.1.1'),
+            'version_code' => (int) AppSetting::get('app_release_version_code', 11),
             'changelog' => (string) AppSetting::get(
                 'app_release_changelog',
-                "• Redesain menyeluruh UI ke gaya iOS 26/27 Liquid Glass (Frosted BlurView + Specular Border + Ambient Mesh Glow)\n• Floating Liquid Glass Capsule Tab Bar baru dengan animasi sliding glass lens & haptic feedback\n• Perbaikan total Header Beranda 2-tier anti-potong untuk nama kecamatan/kota panjang & profil Admin\n• Penyelarasan tema Liquid Glass & Dark Mode penuh di seluruh 5 tab (Beranda, Al-Qur'an, Katalog, Kiblat, Dzikir)\n• 4 Font Kaligrafi Al-Qur'an offline, Pull-Up Surah berikutnya & Kompas Kiblat True North"
+                "• Perbaikan kritis Alarm Adzan: menghilangkan loop reschedule 5 detik yang memicu throttling AlarmManager Android/HyperOS\n• Notifikasi heads-up & Full-Screen Adzan kini langsung dipicu dari Receiver + fallback audio langsung anti-blokir Android 14/15/16\n• Penambahan Watchdog backup di Foreground Service & dukungan default bunyi Adzan saat HP mode Getar/Senyap\n• Tampilan iOS 26/27 Liquid Glass, Floating Tab Bar, 4 Font Al-Qur'an & Kompas Kiblat True North"
             ),
             'force_update' => (bool) AppSetting::get('app_release_force_update', false),
             'download_url' => (string) AppSetting::get('app_release_download_url', ''),
