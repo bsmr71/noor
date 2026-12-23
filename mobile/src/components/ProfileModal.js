@@ -1111,6 +1111,25 @@ export default function ProfileModal({
                       </Text>
                       <Text style={styles.healthAction}>Buka ›</Text>
                     </TouchableOpacity>
+
+                    <View style={styles.healthRow}>
+                      <Ionicons
+                        name={notifHealth?.ringerMode === 'normal' ? 'volume-high' : 'volume-mute'}
+                        size={18}
+                        color={notifHealth?.ringerMode === 'normal' ? '#16a34a' : '#d97706'}
+                      />
+                      <Text style={styles.healthLabel}>
+                        Mode Dering HP Saat Ini:{' '}
+                        {notifHealth?.ringerMode === 'silent'
+                          ? 'Silent (Hening)'
+                          : notifHealth?.ringerMode === 'vibrate'
+                            ? 'Getar (Vibrate)'
+                            : 'Normal (Bunyi)'}
+                      </Text>
+                      <Text style={[styles.healthAction, notifHealth?.ringerMode !== 'normal' && { color: '#d97706' }]}>
+                        {notifHealth?.ringerMode === 'normal' ? 'Siap ✓' : (overrideSilentMode ? 'Override ON' : 'Senyap')}
+                      </Text>
+                    </View>
                   </View>
 
                   <TouchableOpacity
@@ -1144,10 +1163,10 @@ export default function ProfileModal({
                 <View style={styles.settingRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.settingTitle}>Versi Aplikasi Noor</Text>
-                    <Text style={styles.settingDesc}>v1.0.7 (Build 7) • Adzan Per Waktu, FCM &amp; Tajwid</Text>
+                    <Text style={styles.settingDesc}>v1.0.8 (Build 8) • Audio Adzan Native &amp; AudioFocus</Text>
                   </View>
                   <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.0.7</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.0.8</Text>
                   </View>
                 </View>
 

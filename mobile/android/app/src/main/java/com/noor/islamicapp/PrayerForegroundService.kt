@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -47,12 +48,24 @@ class PrayerForegroundService : Service() {
 
         private var activePlayer: MediaPlayer? = null
         private var wakeLock: PowerManager.WakeLock? = null
+        private var audioFocusRequest: AudioFocusRequest? = null
+        private var appContextRef: Context? = null
 
         fun stopAdzanPlayer() {
             try {
                 activePlayer?.stop()
                 activePlayer?.release()
                 activePlayer = null
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            try {
+                val ctx = appContextRef
+                if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+                    val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    am.abandonAudioFocusRequest(audioFocusRequest!!)
+                    audioFocusRequest = null
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -183,9 +196,19 @@ class PrayerForegroundService : Service() {
                 val overrideSilent = prefs.getBoolean("overrideSilentMode", false)
                 val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val isPhoneNormal = audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL
-                val shouldPlayFullAdzan = (prayerMode == "adzan") && (overrideSilent || isPhoneNormal)
+                // Saat Tes Alarm, selalu bunyikan adzan agar pengguna dapat langsung memverifikasi audio
+                val shouldPlayFullAdzan = isTest || ((prayerMode == "adzan") && (overrideSilent || isPhoneNormal))
 
                 promoteForeground(buildCountdownNotification(), isPlayingMedia = shouldPlayFullAdzan)
+
+                showAdzanAlertNotification(
+                    prayerName = prayerName,
+                    cityName = cityName,
+                    prayerTime = prayerTime,
+                    prayerMode = prayerMode,
+                    isPlayingFullAdzan = shouldPlayFullAdzan,
+                    isTest = isTest
+                )
 
                 if (shouldPlayFullAdzan) {
                     try {
@@ -197,17 +220,8 @@ class PrayerForegroundService : Service() {
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
-                    playAdzanAudio(muadzinId, prayerKey, overrideSilent)
+                    playAdzanAudio(muadzinId, prayerKey, overrideSilent || isTest)
                 }
-
-                showAdzanAlertNotification(
-                    prayerName = prayerName,
-                    cityName = cityName,
-                    prayerTime = prayerTime,
-                    prayerMode = prayerMode,
-                    isPlayingFullAdzan = shouldPlayFullAdzan,
-                    isTest = isTest
-                )
 
                 if (!isTest) {
                     PrayerNotificationModule.rescheduleSavedAlarms(this)
@@ -257,31 +271,51 @@ class PrayerForegroundService : Service() {
         }
     }
 
-    private fun playAdzanAudio(muadzinId: String, prayerKey: String, overrideSilent: Boolean) {
+    private fun playAdzanAudio(muadzinId: String, prayerKey: String, useAlarmStream: Boolean) {
         stopAdzanPlayer()
+        appContextRef = applicationContext
         try {
             val targetMuadzin = muadzinId
 
-            val usage = if (overrideSilent) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+            val usage = if (useAlarmStream) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA
             val attrs = AudioAttributes.Builder()
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .setUsage(usage)
                 .build()
 
-            val offlineFile = File(filesDir, "noor_offline/muadzin/$targetMuadzin.mp3")
-            val player = if (offlineFile.exists() && offlineFile.length() > 10000) {
-                MediaPlayer().apply {
-                    setAudioAttributes(attrs)
-                    setDataSource(offlineFile.absolutePath)
-                    prepare()
+            // Request AudioFocus resmi sebelum memutar adzan agar tidak terpotong audio lain
+            try {
+                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(attrs)
+                        .setAcceptsDelayedFocusGain(false)
+                        .build()
+                    audioFocusRequest = req
+                    am.requestAudioFocus(req)
+                } else {
+                    @Suppress("DEPRECATION")
+                    am.requestAudioFocus(
+                        null,
+                        if (useAlarmStream) AudioManager.STREAM_ALARM else AudioManager.STREAM_MUSIC,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                    )
                 }
-            } else {
-                MediaPlayer.create(this, R.raw.adzan_default)?.apply {
-                    setAudioAttributes(attrs)
-                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
 
-            player?.apply {
+            val offlineFile = File(filesDir, "noor_offline/muadzin/$targetMuadzin.mp3")
+            val player = MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                if (offlineFile.exists() && offlineFile.length() > 10000) {
+                    setDataSource(offlineFile.absolutePath)
+                } else {
+                    val afd = resources.openRawResourceFd(R.raw.adzan_default)
+                    setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                    afd.close()
+                }
+                setVolume(1.0f, 1.0f)
                 setOnCompletionListener {
                     stopAdzanPlayer()
                     val prefs = getSharedPreferences("noor_alarms", Context.MODE_PRIVATE)
@@ -290,6 +324,11 @@ class PrayerForegroundService : Service() {
                         stopSelf()
                     }
                 }
+                setOnErrorListener { _, _, _ ->
+                    stopAdzanPlayer()
+                    true
+                }
+                prepare()
                 start()
             }
             activePlayer = player
@@ -314,7 +353,7 @@ class PrayerForegroundService : Service() {
             val timeText = if (prayerTime.isNotEmpty()) " ($prayerTime WIB)" else ""
             val message = "Bersiap menunaikan sholat $prayerName$timeText untuk wilayah $cityName."
 
-            val builder = NotificationCompat.Builder(this, PrayerNotificationModule.CHANNEL_ADZAN_ID)
+            val builder = NotificationCompat.Builder(this, PrayerNotificationModule.CHANNEL_ADZAN_BEEP_ID)
                 .setSmallIcon(R.drawable.ic_stat_noor)
                 .setContentTitle(title)
                 .setContentText(message)
@@ -364,10 +403,10 @@ class PrayerForegroundService : Service() {
             val timeText = if (prayerTime.isNotEmpty()) " ($prayerTime WIB)" else ""
             val message = "Allahu Akbar! Saatnya menunaikan ibadah sholat $prayerName$timeText untuk wilayah $cityName dan sekitarnya."
 
-            val channelId = if (prayerMode == "silent") {
-                PrayerNotificationModule.CHANNEL_ADZAN_SILENT_ID
-            } else {
-                PrayerNotificationModule.CHANNEL_ADZAN_ID
+            val channelId = when (prayerMode) {
+                "silent" -> PrayerNotificationModule.CHANNEL_ADZAN_SILENT_ID
+                "beep" -> PrayerNotificationModule.CHANNEL_ADZAN_BEEP_ID
+                else -> PrayerNotificationModule.CHANNEL_ADZAN_ID
             }
 
             val builder = NotificationCompat.Builder(this, channelId)
@@ -462,7 +501,7 @@ class PrayerForegroundService : Service() {
                 connectTimeout = 8000
                 readTimeout = 8000
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.7 (Android)")
+                setRequestProperty("User-Agent", "Noor-Mobile-Native/1.0.8 (Android)")
                 setRequestProperty("X-Noor-Client", "noor-mobile-native")
                 setRequestProperty("X-Noor-Platform", "android")
                 setRequestProperty("X-Noor-App-Id", MOBILE_APP_ID)

@@ -76,7 +76,7 @@ export default function App() {
   const handleToggleDarkMode = async () => {
     const nextMode = !isDarkMode;
     setIsDarkMode(nextMode);
-    await AsyncStorage.setItem('noor_mobile_dark_mode', nextMode ? 'true' : 'false').catch(() => {});
+    await AsyncStorage.setItem('noor_mobile_dark_mode', nextMode ? 'true' : 'false').catch(() => { });
   };
 
   const handleOpenAuth = (mode = 'login') => {
@@ -106,7 +106,7 @@ export default function App() {
         try {
           const parsed = JSON.parse(raw);
           if (parsed?.isLoggedIn) setUserProfile(parsed);
-        } catch (e) {}
+        } catch (e) { }
       }
     });
     AsyncStorage.getItem('noor_mobile_city').then(async (raw) => {
@@ -119,7 +119,7 @@ export default function App() {
             setCurrentCity(freshCity);
             return;
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       // Jika belum ada kota yang dipilih atau pengguna mengaktifkan GPS, coba auto-detect
@@ -129,10 +129,10 @@ export default function App() {
           const autoCity = await detectUserLocationAndCity();
           if (autoCity) {
             setCurrentCity(autoCity);
-            AsyncStorage.setItem('noor_mobile_city', JSON.stringify(autoCity)).catch(() => {});
+            AsyncStorage.setItem('noor_mobile_city', JSON.stringify(autoCity)).catch(() => { });
             return;
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       setCurrentCity(getCityWithDynamicTimings(INDONESIAN_CITIES[0], new Date()));
@@ -142,7 +142,7 @@ export default function App() {
         try {
           const parsed = JSON.parse(raw);
           if (parsed?.id) setSelectedMuadzin(parsed);
-        } catch (e) {}
+        } catch (e) { }
       }
     });
     AsyncStorage.getItem('noor_mobile_adzan_reminder').then((raw) => {
@@ -167,7 +167,7 @@ export default function App() {
           if (parsed && typeof parsed === 'object') {
             setPrayerNotifModes((prev) => ({ ...prev, ...parsed }));
           }
-        } catch (e) {}
+        } catch (e) { }
       }
     });
     AsyncStorage.getItem('noor_mobile_prayer_muadzins').then((raw) => {
@@ -177,7 +177,7 @@ export default function App() {
           if (parsed && typeof parsed === 'object') {
             setPrayerMuadzins((prev) => ({ ...prev, ...parsed }));
           }
-        } catch (e) {}
+        } catch (e) { }
       }
     });
     AsyncStorage.getItem('noor_mobile_pre_adzan_minutes').then((raw) => {
@@ -196,7 +196,7 @@ export default function App() {
       } else {
         const generated = `noor-${Platform.OS}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
         setDeviceId(generated);
-        AsyncStorage.setItem('noor_mobile_device_id', generated).catch(() => {});
+        AsyncStorage.setItem('noor_mobile_device_id', generated).catch(() => { });
       }
     });
 
@@ -207,7 +207,7 @@ export default function App() {
     initOfflineDirectories();
 
     // Cek pembaruan versi aplikasi terbaru dari server Noor
-    const CURRENT_APP_VERSION_CODE = 7;
+    const CURRENT_APP_VERSION_CODE = 8;
     mobileApiClient
       .getAppVersion()
       .then((res) => {
@@ -219,7 +219,7 @@ export default function App() {
           }
           buttons.push({
             text: 'Unduh Update',
-            onPress: () => Linking.openURL(targetUrl).catch(() => {}),
+            onPress: () => Linking.openURL(targetUrl).catch(() => { }),
           });
           Alert.alert(
             `Update Baru Noor v${res.latest_version} Tersedia!`,
@@ -229,13 +229,13 @@ export default function App() {
           );
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const persistUser = (nextUser) => {
     setUserProfile((prev) => {
       const merged = typeof nextUser === 'function' ? nextUser(prev) : nextUser;
-      AsyncStorage.setItem('noor_mobile_user', JSON.stringify(merged)).catch(() => {});
+      AsyncStorage.setItem('noor_mobile_user', JSON.stringify(merged)).catch(() => { });
       return merged;
     });
   };
@@ -258,7 +258,7 @@ export default function App() {
             }));
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     syncUser();
@@ -287,7 +287,7 @@ export default function App() {
           };
         });
       }
-    }).catch(() => {});
+    }).catch(() => { });
 
     return () => {
       active = false;
@@ -297,7 +297,7 @@ export default function App() {
   const handleSelectCity = (city) => {
     const freshCity = getCityWithDynamicTimings(city, new Date());
     setCurrentCity(freshCity);
-    AsyncStorage.setItem('noor_mobile_city', JSON.stringify(freshCity)).catch(() => {});
+    AsyncStorage.setItem('noor_mobile_city', JSON.stringify(freshCity)).catch(() => { });
     getKemenagPrayerSchedule(freshCity, new Date()).then(({ timings }) => {
       if (timings) {
         setCurrentCity((prev) => ({
@@ -305,7 +305,7 @@ export default function App() {
           timings: { ...prev.timings, ...timings },
         }));
       }
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const handleLogout = () => {
@@ -372,13 +372,13 @@ export default function App() {
 
   const handleToggleAdzanReminder = (val) => {
     setAdzanReminder(val);
-    AsyncStorage.setItem('noor_mobile_adzan_reminder', String(val)).catch(() => {});
+    AsyncStorage.setItem('noor_mobile_adzan_reminder', String(val)).catch(() => { });
   };
 
   const handleChangePrayerNotifMode = (prayerKey, mode) => {
     setPrayerNotifModes((prev) => {
       const next = { ...prev, [prayerKey]: mode };
-      AsyncStorage.setItem('noor_mobile_prayer_notif_modes', JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem('noor_mobile_prayer_notif_modes', JSON.stringify(next)).catch(() => { });
       return next;
     });
   };
@@ -386,7 +386,7 @@ export default function App() {
   const handleChangePrayerMuadzin = (prayerKey, muadzinId) => {
     setPrayerMuadzins((prev) => {
       const next = { ...prev, [prayerKey]: muadzinId };
-      AsyncStorage.setItem('noor_mobile_prayer_muadzins', JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem('noor_mobile_prayer_muadzins', JSON.stringify(next)).catch(() => { });
       return next;
     });
   };
@@ -402,17 +402,17 @@ export default function App() {
       isya: muadzin.id,
     };
     setPrayerMuadzins(next);
-    AsyncStorage.setItem('noor_mobile_prayer_muadzins', JSON.stringify(next)).catch(() => {});
+    AsyncStorage.setItem('noor_mobile_prayer_muadzins', JSON.stringify(next)).catch(() => { });
   };
 
   const handleChangePreAdzanMinutes = (mins) => {
     setPreAdzanMinutes(mins);
-    AsyncStorage.setItem('noor_mobile_pre_adzan_minutes', String(mins)).catch(() => {});
+    AsyncStorage.setItem('noor_mobile_pre_adzan_minutes', String(mins)).catch(() => { });
   };
 
   const handleToggleOverrideSilentMode = (val) => {
     setOverrideSilentMode(val);
-    AsyncStorage.setItem('noor_mobile_override_silent', String(val)).catch(() => {});
+    AsyncStorage.setItem('noor_mobile_override_silent', String(val)).catch(() => { });
   };
 
   // Sync preferensi notifikasi ke native Android & registrasi device ke Laravel backend
@@ -441,11 +441,11 @@ export default function App() {
             platform: Platform.OS,
             role: userProfile?.role || 'jamaah',
             city: currentCity?.name || 'Jakarta',
-            app_version: '1.0.7',
+            app_version: '1.0.8',
           },
           userProfile?.token || null
         )
-        .catch(() => {});
+        .catch(() => { });
     })();
     return () => {
       active = false;
@@ -454,7 +454,7 @@ export default function App() {
 
   const handleToggleStatusBarCountdown = (val) => {
     setStatusBarCountdownEnabled(val);
-    AsyncStorage.setItem('noor_mobile_statusbar_countdown', String(val)).catch(() => {});
+    AsyncStorage.setItem('noor_mobile_statusbar_countdown', String(val)).catch(() => { });
     if (!val) {
       cancelPrayerCountdownNotification();
     } else if (currentCity?.timings) {
@@ -465,7 +465,7 @@ export default function App() {
 
   const handleSelectMuadzin = (muadzin) => {
     setSelectedMuadzin(muadzin);
-    AsyncStorage.setItem('noor_mobile_muadzin', JSON.stringify(muadzin)).catch(() => {});
+    AsyncStorage.setItem('noor_mobile_muadzin', JSON.stringify(muadzin)).catch(() => { });
   };
 
   const handleTestAdzan = async (prayerName = 'Dzuhur') => {

@@ -28,7 +28,8 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
 
     companion object {
         const val CHANNEL_COUNTDOWN_ID = "noor_prayer_countdown_v2"
-        const val CHANNEL_ADZAN_ID = "noor_adzan_alerts"
+        const val CHANNEL_ADZAN_ID = "noor_adzan_alerts_v2"
+        const val CHANNEL_ADZAN_BEEP_ID = "noor_adzan_beep_v2"
         const val CHANNEL_ADZAN_SILENT_ID = "noor_adzan_silent"
         const val CHANNEL_BROADCAST_ID = "noor_broadcast_alerts"
         const val NOTIFICATION_COUNTDOWN_ID = 1001
@@ -40,9 +41,10 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                 val notificationManager =
                     context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-                // Clean up legacy IMPORTANCE_LOW channel that hid the status bar icon
+                // Clean up legacy channels
                 try {
                     notificationManager.deleteNotificationChannel("noor_prayer_countdown")
+                    notificationManager.deleteNotificationChannel("noor_adzan_alerts")
                 } catch (e: Exception) {}
 
                 // IMPORTANCE_DEFAULT + silent sound so the icon ALWAYS appears in the status bar without making noise
@@ -58,15 +60,29 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
 
+                // Channel Adzan Penuh: IMPORTANCE_HIGH tanpa suara sistem (suara adzan diputar penuh oleh MediaPlayer)
                 val adzanChannel = NotificationChannel(
                     CHANNEL_ADZAN_ID,
-                    "Panggilan Adzan & Sholat Tiba",
+                    "Panggilan Adzan Penuh",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Notifikasi saat waktu sholat dan adzan tiba"
+                    description = "Notifikasi heads-up saat adzan penuh berkumandang"
                     setShowBadge(true)
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 600, 300, 600)
+                    setSound(null, null)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
+
+                // Channel Beep & Pra-Adzan: IMPORTANCE_HIGH dengan bunyi notifikasi sistem
+                val adzanBeepChannel = NotificationChannel(
+                    CHANNEL_ADZAN_BEEP_ID,
+                    "Pengingat Sholat & Pra-Adzan",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Notifikasi bunyi singkat saat mode Beep atau pengingat pra-adzan"
+                    setShowBadge(true)
+                    enableVibration(true)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
 
@@ -95,6 +111,7 @@ class PrayerNotificationModule(private val reactContext: ReactApplicationContext
 
                 notificationManager.createNotificationChannel(countdownChannel)
                 notificationManager.createNotificationChannel(adzanChannel)
+                notificationManager.createNotificationChannel(adzanBeepChannel)
                 notificationManager.createNotificationChannel(adzanSilentChannel)
                 notificationManager.createNotificationChannel(broadcastChannel)
             }
