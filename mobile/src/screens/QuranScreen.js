@@ -16,7 +16,10 @@ import {
   Animated,
 } from 'react-native';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
 import { Colors } from '../theme/colors';
+import { ARABIC_FONTS } from '../theme/fonts';
 import { ALL_SURAHS, getSurahAudioUrl, getAyahAudioUrl } from '../data/surahList';
 import { SAMPLE_SURAHS_DETAIL } from '../data/sampleSurahData';
 import { playAudioUrl, stopCurrentAudio } from '../utils/audioPlayerService';
@@ -67,6 +70,54 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
   const [activeReadingAyah, setActiveReadingAyah] = useState(null);
   const readingPulse = useRef(new Animated.Value(0.35)).current;
 
+  // Arabic Font & Size Preferences
+  const [arabicFontId, setArabicFontId] = useState('scheherazade');
+  const [arabicFontSize, setArabicFontSize] = useState(30);
+  const [isFontModalVisible, setIsFontModalVisible] = useState(false);
+
+  // Toast feedback inside reader
+  const [readerToast, setReaderToast] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  // Exact Auto-scroll & Pull-up Next Surah Transition
+  const readerScrollRef = useRef(null);
+  const ayahPositionsRef = useRef({});
+  const pendingScrollAyahRef = useRef(null);
+  const isAtBottomRef = useRef(false);
+  const pullStartYRef = useRef(0);
+  const pullUpTriggeredRef = useRef(false);
+  const [isPullingNext, setIsPullingNext] = useState(false);
+  const [nextSurahOverlay, setNextSurahOverlay] = useState(null);
+  const nextOverlayOpacity = useRef(new Animated.Value(0)).current;
+  const nextOverlaySlide = useRef(new Animated.Value(40)).current;
+
+  const currentArabicFont = useMemo(
+    () => ARABIC_FONTS.find((f) => f.id === arabicFontId) || ARABIC_FONTS[0],
+    [arabicFontId]
+  );
+
+  const dynamicArabicStyle = useMemo(
+    () => ({
+      fontFamily: currentArabicFont.fontFamily,
+      fontSize: arabicFontSize,
+      lineHeight: Math.round(arabicFontSize * (currentArabicFont.lineHeightRatio || 2.0)),
+    }),
+    [currentArabicFont, arabicFontSize]
+  );
+
+  const nextSurahItem = useMemo(() => {
+    if (!selectedSurah || selectedSurah.number >= 114) return null;
+    return ALL_SURAHS.find((s) => s.number === selectedSurah.number + 1) || null;
+  }, [selectedSurah]);
+
+  const showReaderToast = (message, icon = 'checkmark-circle', color = '#059669') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setReaderToast({ message, icon, color });
+    toastTimerRef.current = setTimeout(() => {
+      setReaderToast(null);
+    }, 2400);
+  };
+
   useEffect(() => {
     if (!playingAyahNumber && !activeReadingAyah) return;
     const loop = Animated.loop(
@@ -92,6 +143,34 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
     if (lr) setLastRead(lr);
     const bms = await getBookmarks();
     setBookmarks(bms);
+    try {
+      const savedFont = await AsyncStorage.getItem('@noor_quran_font_id');
+      if (savedFont && ARABIC_FONTS.some((f) => f.id === savedFont)) {
+        setArabicFontId(savedFont);
+      }
+      const savedSize = await AsyncStorage.getItem('@noor_quran_font_size');
+      if (savedSize) {
+        const parsed = parseInt(savedSize, 10);
+        if (!Number.isNaN(parsed) && parsed >= 22 && parsed <= 42) {
+          setArabicFontSize(parsed);
+        }
+      }
+    } catch (e) {}
+  };
+
+  const handleSelectArabicFont = async (fontId) => {
+    setArabicFontId(fontId);
+    try {
+      await AsyncStorage.setItem('@noor_quran_font_id', fontId);
+    } catch (e) {}
+  };
+
+  const handleChangeArabicFontSize = async (delta) => {
+    setArabicFontSize((prev) => {
+      const next = Math.max(22, Math.min(42, prev + delta));
+      AsyncStorage.setItem('@noor_quran_font_size', String(next)).catch(() => {});
+      return next;
+    });
   };
 
   const handleSetLastRead = async (ayah) => {
@@ -99,9 +178,14 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
     const count = selectedSurah.ayahCount || selectedSurah.numberOfAyat || surahDetail?.jumlahAyat || 7;
     const saved = await saveLastRead(selectedSurah.number, selectedSurah.latin, ayah.nomorAyat, count);
     setLastRead(saved);
-    Alert.alert(
-      'Tersimpan Sebagai Terakhir Dibaca',
-      `QS. ${selectedSurah.latin} ayat ${ayah.nomorAyat} kini menjadi titik bacaan terakhir Anda.`
+    setActiveReadingAyah(ayah.nomorAyat);
+    try {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {}
+    showReaderToast(
+      `Terakhir dibaca: ${selectedSurah.latin} Ayat ${ayah.nomorAyat}`,
+      'time',
+      '#059669'
     );
   };
 
@@ -116,6 +200,16 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
     });
     const bms = await getBookmarks();
     setBookmarks(bms);
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch (e) {}
+    showReaderToast(
+      isNowBookmarked
+        ? `Disimpan ke Bookmark (${selectedSurah.latin}:${ayah.nomorAyat})`
+        : `Dihapus dari Bookmark (${selectedSurah.latin}:${ayah.nomorAyat})`,
+      isNowBookmarked ? 'bookmark' : 'bookmark-outline',
+      isNowBookmarked ? '#fe932c' : '#64748b'
+    );
   };
 
   const loadSurahTafsir = async (surahNumber) => {
@@ -203,9 +297,15 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
     setDownloadedAyat(ayatMap);
   };
 
-  // Open Surah Reader
-  const handleOpenSurah = async (surah) => {
+  // Open Surah Reader (supports optional targetAyahNumber for exact auto-scroll)
+  const handleOpenSurah = async (surah, targetAyahNumber = null) => {
+    ayahPositionsRef.current = {};
+    pendingScrollAyahRef.current = targetAyahNumber || null;
+    isAtBottomRef.current = false;
+    pullUpTriggeredRef.current = false;
+    setIsPullingNext(false);
     setSelectedSurah(surah);
+    setActiveReadingAyah(targetAyahNumber || null);
     setIsLoadingDetail(true);
     setPlayingAyahNumber(null);
     setIsAudioOffline(false);
@@ -214,6 +314,12 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
     // Stop any existing sound
     stopCurrentAudio();
     setIsPlayingAudio(false);
+
+    if (!targetAyahNumber) {
+      setTimeout(() => {
+        readerScrollRef.current?.scrollTo({ y: 0, animated: false });
+      }, 60);
+    }
 
     // 0. Check offline cache first (Instant load without network!)
     const cached = await getCachedSurahText(surah.number);
@@ -468,6 +574,86 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
     setPlayingAyahNumber(null);
     setSelectedSurah(null);
     setSurahDetail(null);
+    setNextSurahOverlay(null);
+    setReaderToast(null);
+  };
+
+  // Animated Transition to Next Surah (N+1)
+  const triggerNextSurahTransition = () => {
+    if (!nextSurahItem || pullUpTriggeredRef.current) return;
+    pullUpTriggeredRef.current = true;
+    setIsPullingNext(false);
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch (e) {}
+
+    setNextSurahOverlay(nextSurahItem);
+    nextOverlayOpacity.setValue(0);
+    nextOverlaySlide.setValue(48);
+
+    Animated.parallel([
+      Animated.timing(nextOverlayOpacity, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+      Animated.spring(nextOverlaySlide, {
+        toValue: 0,
+        tension: 65,
+        friction: 9,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setTimeout(() => {
+        handleOpenSurah(nextSurahItem);
+        Animated.timing(nextOverlayOpacity, {
+          toValue: 0,
+          duration: 280,
+          useNativeDriver: true,
+        }).start(() => {
+          setNextSurahOverlay(null);
+          pullUpTriggeredRef.current = false;
+        });
+      }, 650);
+    });
+  };
+
+  const handleReaderScrollBeginDrag = (e) => {
+    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+    const distanceFromBottom = contentSize.height - (contentOffset.y + layoutMeasurement.height);
+    isAtBottomRef.current = distanceFromBottom <= 40;
+    pullStartYRef.current = contentOffset.y;
+  };
+
+  const handleReaderScroll = (e) => {
+    if (!nextSurahItem || isLoadingDetail) return;
+    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+    const maxOffset = Math.max(0, contentSize.height - layoutMeasurement.height);
+    const overscroll = contentOffset.y - maxOffset;
+    const nearBottom = maxOffset - contentOffset.y <= 32;
+
+    if (overscroll > 26 || (isAtBottomRef.current && nearBottom && contentOffset.y >= pullStartYRef.current)) {
+      if (!isPullingNext) setIsPullingNext(true);
+    } else if (isPullingNext && !nearBottom) {
+      setIsPullingNext(false);
+    }
+  };
+
+  const handleReaderScrollEndDrag = (e) => {
+    if (!nextSurahItem || isLoadingDetail) return;
+    const { contentOffset, layoutMeasurement, contentSize, velocity } = e.nativeEvent;
+    const maxOffset = Math.max(0, contentSize.height - layoutMeasurement.height);
+    const overscroll = contentOffset.y - maxOffset;
+    const nearBottom = maxOffset - contentOffset.y <= 24;
+    const pulledUpAtBottom =
+      overscroll > 30 ||
+      (isAtBottomRef.current && nearBottom && ((velocity?.y || 0) > 0.45 || isPullingNext));
+
+    if (pulledUpAtBottom) {
+      triggerNextSurahTransition();
+    } else {
+      setIsPullingNext(false);
+    }
   };
 
   return (
@@ -717,6 +903,21 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
               >
                 <Ionicons name="help-circle-outline" size={17} color={isDarkMode ? '#34d399' : Colors.primary} />
               </TouchableOpacity>
+
+              {/* Arabic Font & Size Picker Button */}
+              <TouchableOpacity
+                style={[
+                  styles.fontPickerBtn,
+                  isDarkMode && { backgroundColor: '#131e2c', borderColor: '#223447' },
+                ]}
+                onPress={() => setIsFontModalVisible(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.fontPickerBtnText, isDarkMode && { color: '#34d399' }]}>Aa</Text>
+                <Text style={[styles.fontPickerSizeText, isDarkMode && { color: '#94a3b8' }]}>
+                  {arabicFontSize}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* Audio Surah Offline Status / Download */}
@@ -763,17 +964,32 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
             </View>
           ) : (
             <ScrollView
+              ref={readerScrollRef}
               style={styles.readerScroll}
               contentContainerStyle={styles.readerContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onScrollBeginDrag={handleReaderScrollBeginDrag}
+              onScroll={handleReaderScroll}
+              onScrollEndDrag={handleReaderScrollEndDrag}
+              overScrollMode="always"
+              bounces={true}
             >
               {/* Bismillah Header (kecuali Surah ke-9 At-Taubah, dan Surah ke-1 Al-Fatihah ayat 1 sudah bismillah) */}
               {selectedSurah?.number !== 9 && selectedSurah?.number !== 1 && (
-                <View style={styles.bismillahBox}>
-                  <Text style={styles.bismillahArabic}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
-                  <Text style={styles.bismillahLatin}>Bismillāhir-raḥmānir-raḥīm</Text>
-                  <Text style={styles.bismillahTrans}>Dengan nama Allah Yang Maha Pengasih, Maha Penyayang</Text>
+                <View style={[styles.bismillahBox, isDarkMode && { backgroundColor: '#131e2c', borderColor: '#223447' }]}>
+                  <Text
+                    style={[
+                      styles.bismillahArabic,
+                      { fontFamily: currentArabicFont.fontFamily, fontSize: Math.max(24, arabicFontSize - 2), lineHeight: Math.round(Math.max(24, arabicFontSize - 2) * 1.9) },
+                      isDarkMode && { color: '#f8fafc' },
+                    ]}
+                  >
+                    بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                  </Text>
+                  <Text style={[styles.bismillahLatin, isDarkMode && { color: '#34d399' }]}>Bismillāhir-raḥmānir-raḥīm</Text>
+                  <Text style={[styles.bismillahTrans, isDarkMode && { color: '#94a3b8' }]}>Dengan nama Allah Yang Maha Pengasih, Maha Penyayang</Text>
                 </View>
               )}
 
@@ -790,6 +1006,19 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
                 return (
                   <TouchableOpacity
                     key={ayah.nomorAyat}
+                    onLayout={(e) => {
+                      const y = e.nativeEvent.layout.y;
+                      ayahPositionsRef.current[ayah.nomorAyat] = y;
+                      if (pendingScrollAyahRef.current === ayah.nomorAyat) {
+                        pendingScrollAyahRef.current = null;
+                        setTimeout(() => {
+                          readerScrollRef.current?.scrollTo({
+                            y: Math.max(0, y - 14),
+                            animated: true,
+                          });
+                        }, 120);
+                      }
+                    }}
                     activeOpacity={0.94}
                     onPress={() => setActiveReadingAyah((prev) => (prev === ayah.nomorAyat ? null : ayah.nomorAyat))}
                     style={[
@@ -932,10 +1161,10 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
                       </View>
                     </View>
 
-                    {/* Arabic text with Color-Coded Tajweed */}
+                    {/* Arabic text with Color-Coded Tajweed & Selected Calligraphy Font */}
                     {renderTajweedArabic(
                       ayah.teksArab,
-                      [styles.ayahArabic, isDarkMode && { color: '#f8fafc' }],
+                      [styles.ayahArabic, dynamicArabicStyle, isDarkMode && { color: '#f8fafc' }],
                       isTajweedEnabled
                     )}
 
@@ -980,9 +1209,212 @@ export default function QuranScreen({ selectedQori, isDarkMode = false }) {
                   </TouchableOpacity>
                 );
               })}
-              <View style={{ height: 42 }} />
+
+              {/* Pull-Up Next Surah Footer Card */}
+              {nextSurahItem && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={triggerNextSurahTransition}
+                  style={[
+                    styles.nextSurahCard,
+                    isDarkMode && styles.nextSurahCardDark,
+                    isPullingNext && styles.nextSurahCardActive,
+                  ]}
+                >
+                  <View style={styles.nextSurahPullHint}>
+                    <Ionicons
+                      name={isPullingNext ? 'arrow-up-circle' : 'chevron-up'}
+                      size={18}
+                      color={isPullingNext ? '#fe932c' : '#059669'}
+                    />
+                    <Text style={[styles.nextSurahPullLabel, isPullingNext && { color: '#fe932c' }]}>
+                      {isPullingNext
+                        ? 'Lepas untuk membuka surah berikutnya'
+                        : 'Tarik terus ke atas atau ketuk untuk Surah Berikutnya'}
+                    </Text>
+                  </View>
+                  <View style={styles.nextSurahInfoRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.nextSurahTitle, isDarkMode && { color: '#f8fafc' }]}>
+                        {nextSurahItem.number}. {nextSurahItem.latin}
+                      </Text>
+                      <Text style={[styles.nextSurahSub, isDarkMode && { color: '#94a3b8' }]}>
+                        {nextSurahItem.arti} • {nextSurahItem.ayahCount} Ayat ({nextSurahItem.type})
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.nextSurahArabic,
+                        { fontFamily: currentArabicFont.fontFamily },
+                        isDarkMode && { color: '#34d399' },
+                      ]}
+                    >
+                      {nextSurahItem.arabic}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+
+              <View style={{ height: 48 }} />
             </ScrollView>
           )}
+
+          {/* Floating Reader Toast for Bookmark / Last Read */}
+          {readerToast && (
+            <View style={[styles.readerToastBox, { backgroundColor: isDarkMode ? '#0f172a' : '#002721' }]}>
+              <Ionicons name={readerToast.icon} size={16} color={readerToast.color} />
+              <Text style={styles.readerToastText} numberOfLines={1}>
+                {readerToast.message}
+              </Text>
+            </View>
+          )}
+
+          {/* Animated Next Surah Transition Overlay */}
+          {nextSurahOverlay && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.nextSurahOverlay,
+                { opacity: nextOverlayOpacity },
+              ]}
+            >
+              <Animated.View
+                style={[
+                  styles.nextSurahOverlayCard,
+                  { transform: [{ translateY: nextOverlaySlide }] },
+                ]}
+              >
+                <View style={styles.nextOverlayBadge}>
+                  <Ionicons name="sparkles" size={13} color="#fe932c" />
+                  <Text style={styles.nextOverlayBadgeText}>
+                    MEMBUKA SURAH KE-{nextSurahOverlay.number}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.nextOverlayArabic,
+                    { fontFamily: currentArabicFont.fontFamily },
+                  ]}
+                >
+                  {nextSurahOverlay.arabic}
+                </Text>
+                <Text style={styles.nextOverlayLatin}>{nextSurahOverlay.latin}</Text>
+                <Text style={styles.nextOverlayMeta}>
+                  {nextSurahOverlay.arti} • {nextSurahOverlay.ayahCount} Ayat
+                </Text>
+              </Animated.View>
+            </Animated.View>
+          )}
+        </View>
+      </Modal>
+
+      {/* Modal Pilih Font Kaligrafi Arab & Ukuran Huruf */}
+      <Modal
+        visible={isFontModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setIsFontModalVisible(false)}
+      >
+        <View style={styles.tafsirModalBackdrop}>
+          <View style={[styles.tafsirModalCard, isDarkMode && styles.tafsirModalCardDark]}>
+            <View style={styles.tafsirHeaderRow}>
+              <View>
+                <View style={styles.tafsirBadge}>
+                  <Text style={styles.tafsirBadgeText}>TIPOGRAFI MUSHAF</Text>
+                </View>
+                <Text style={[styles.tafsirSurahTitle, isDarkMode && { color: '#f8fafc' }]}>
+                  Pilih Font & Ukuran Huruf Arab
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIsFontModalVisible(false)}
+                style={styles.tafsirCloseBtn}
+              >
+                <Ionicons name="close" size={20} color={isDarkMode ? '#94a3b8' : '#64748b'} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Ukuran Huruf Control */}
+            <View style={[styles.fontSizeRow, isDarkMode && { backgroundColor: '#131e2c', borderColor: '#223447' }]}>
+              <View>
+                <Text style={[styles.fontSizeLabel, isDarkMode && { color: '#f8fafc' }]}>Ukuran Huruf Arab</Text>
+                <Text style={[styles.fontSizeSub, isDarkMode && { color: '#94a3b8' }]}>
+                  Saat ini: {arabicFontSize} pt
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => handleChangeArabicFontSize(-2)}
+                  style={[styles.fontStepBtn, isDarkMode && { backgroundColor: '#1e293b' }]}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.fontStepBtnText, isDarkMode && { color: '#f8fafc' }]}>A-</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => handleChangeArabicFontSize(2)}
+                  style={[styles.fontStepBtn, styles.fontStepBtnPrimary]}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.fontStepBtnText, { color: '#ffffff' }]}>A+</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Pilihan 4 Font Kaligrafi Arab */}
+            <ScrollView style={{ marginTop: 12 }} showsVerticalScrollIndicator={false}>
+              {ARABIC_FONTS.map((font) => {
+                const isSelected = font.id === arabicFontId;
+                return (
+                  <TouchableOpacity
+                    key={font.id}
+                    onPress={() => handleSelectArabicFont(font.id)}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.fontOptionCard,
+                      isDarkMode && styles.fontOptionCardDark,
+                      isSelected && styles.fontOptionCardActive,
+                    ]}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View>
+                        <Text style={[styles.fontOptionName, isDarkMode && { color: '#f8fafc' }]}>
+                          {font.label}
+                        </Text>
+                        <Text style={[styles.fontOptionDesc, isDarkMode && { color: '#94a3b8' }]}>
+                          {font.description}
+                        </Text>
+                      </View>
+                      {isSelected && (
+                        <Ionicons name="checkmark-circle" size={20} color="#059669" />
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.fontPreviewArabic,
+                        {
+                          fontFamily: font.fontFamily,
+                          fontSize: Math.min(34, arabicFontSize),
+                          lineHeight: Math.round(Math.min(34, arabicFontSize) * (font.lineHeightRatio || 2.0)),
+                        },
+                        isDarkMode && { color: '#34d399' },
+                      ]}
+                    >
+                      بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+              <View style={{ height: 16 }} />
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.tajweedCloseBtn}
+              onPress={() => setIsFontModalVisible(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.tajweedCloseBtnText}>Terapkan ke Mushaf</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </Modal>
 
@@ -1893,5 +2325,219 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     color: '#ffffff',
+  },
+  fontPickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+  },
+  fontPickerBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#002721',
+  },
+  fontPickerSizeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  nextSurahCard: {
+    marginTop: 14,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#05966940',
+    borderStyle: 'dashed',
+  },
+  nextSurahCardDark: {
+    backgroundColor: '#131e2c',
+    borderColor: '#10b98155',
+  },
+  nextSurahCardActive: {
+    borderColor: '#fe932c',
+    backgroundColor: '#fe932c10',
+  },
+  nextSurahPullHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  nextSurahPullLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  nextSurahInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  nextSurahTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#002721',
+  },
+  nextSurahSub: {
+    fontSize: 11.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  nextSurahArabic: {
+    fontSize: 24,
+    color: '#002721',
+  },
+  readerToastBox: {
+    position: 'absolute',
+    bottom: 24,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  readerToastText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#ffffff',
+    flexShrink: 1,
+  },
+  nextSurahOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 39, 33, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+    zIndex: 50,
+  },
+  nextSurahOverlayCard: {
+    width: '100%',
+    backgroundColor: '#053a32',
+    borderRadius: 28,
+    paddingVertical: 30,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#34d39955',
+  },
+  nextOverlayBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#fe932c22',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 14,
+  },
+  nextOverlayBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+    color: '#fe932c',
+  },
+  nextOverlayArabic: {
+    fontSize: 38,
+    color: '#ffffff',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  nextOverlayLatin: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#34d399',
+    textAlign: 'center',
+  },
+  nextOverlayMeta: {
+    fontSize: 13,
+    color: '#cbd5e1',
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  fontSizeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#f8faf9',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8e5',
+    marginTop: 12,
+  },
+  fontSizeLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#002721',
+  },
+  fontSizeSub: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  fontStepBtn: {
+    width: 40,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#e2e8e5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fontStepBtnPrimary: {
+    backgroundColor: Colors.primary,
+  },
+  fontStepBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#002721',
+  },
+  fontOptionCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#e2e8e5',
+    marginBottom: 10,
+  },
+  fontOptionCardDark: {
+    backgroundColor: '#131e2c',
+    borderColor: '#223447',
+  },
+  fontOptionCardActive: {
+    borderColor: '#059669',
+    backgroundColor: '#0596690d',
+  },
+  fontOptionName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#002721',
+  },
+  fontOptionDesc: {
+    fontSize: 11.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  fontPreviewArabic: {
+    textAlign: 'right',
+    color: '#002721',
+    marginTop: 10,
   },
 });

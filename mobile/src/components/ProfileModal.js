@@ -1163,10 +1163,10 @@ export default function ProfileModal({
                 <View style={styles.settingRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.settingTitle}>Versi Aplikasi Noor</Text>
-                    <Text style={styles.settingDesc}>v1.0.8 (Build 8) • Audio Adzan Native &amp; AudioFocus</Text>
+                    <Text style={styles.settingDesc}>v1.0.9 (Build 9) • 4 Font Mushaf, Pull-Up Surah &amp; Kompas True North</Text>
                   </View>
                   <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.0.8</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>v1.0.9</Text>
                   </View>
                 </View>
 

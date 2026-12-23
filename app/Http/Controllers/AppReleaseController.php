@@ -35,11 +35,11 @@ class AppReleaseController extends Controller
         $fileSizeMb = $apkExists ? number_format(filesize($apkPath) / 1048576, 1) : null;
 
         return [
-            'version' => (string) AppSetting::get('app_release_version', '1.0.8'),
-            'version_code' => (int) AppSetting::get('app_release_version_code', 8),
+            'version' => (string) AppSetting::get('app_release_version', '1.0.9'),
+            'version_code' => (int) AppSetting::get('app_release_version_code', 9),
             'changelog' => (string) AppSetting::get(
                 'app_release_changelog',
-                "• Notifikasi Adzan persisten (Foreground Service + AlarmManager anti-Doze)\n• Pengaturan mode notifikasi per waktu sholat & pengingat pra-adzan\n• Dukungan Push Notification FCM v1 & Pengumuman Kajian\n• Audio adzan murni tanpa watermark & bisa diunduh offline\n• Jadwal sholat akurat standar Kemenag RI (Bimas Islam)"
+                "• 4 Pilihan Font Kaligrafi Al-Qur'an offline (Scheherazade, Amiri, Noto Naskh, Lateef) + pengatur ukuran A-/A+\n• Penanda Bookmark & Terakhir Dibaca dengan notifikasi instan dan auto-scroll presisi ke ayat\n• Gestur tarik ke atas di akhir surah dengan animasi transisi otomatis ke Surah berikutnya\n• Perbaikan total akurasi Kompas Kiblat menggunakan sensor True North terkompensasi & panduan kalibrasi angka 8\n• Audio Adzan native persisten, Push Notification FCM v1 & jadwal sholat Kemenag RI"
             ),
             'force_update' => (bool) AppSetting::get('app_release_force_update', false),
             'download_url' => (string) AppSetting::get('app_release_download_url', ''),

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Colors, getThemeColors } from './src/theme/colors';
 
@@ -56,6 +57,13 @@ import { getKemenagPrayerSchedule } from './src/services/prayerService';
 import { QORI_LIST, MUADZIN_LIST, AVATAR_OPTIONS } from './src/data/recitersData';
 
 export default function App() {
+  useFonts({
+    'ScheherazadeNew-Regular': require('./assets/fonts/ScheherazadeNew-Regular.ttf'),
+    'Amiri-Regular': require('./assets/fonts/Amiri-Regular.ttf'),
+    'NotoNaskhArabic-Regular': require('./assets/fonts/NotoNaskhArabic-Regular.ttf'),
+    'Lateef-Regular': require('./assets/fonts/Lateef-Regular.ttf'),
+  });
+
   const isKeyboardVisible = useKeyboardVisible();
   const [activeTab, setActiveTab] = useState('home'); // 'home', 'quran', 'kiblat', 'dzikir'
   const [currentCity, setCurrentCity] = useState(() => getCityWithDynamicTimings(INDONESIAN_CITIES[0], new Date())); // Jakarta fresh
@@ -207,7 +215,7 @@ export default function App() {
     initOfflineDirectories();
 
     // Cek pembaruan versi aplikasi terbaru dari server Noor
-    const CURRENT_APP_VERSION_CODE = 8;
+    const CURRENT_APP_VERSION_CODE = 9;
     mobileApiClient
       .getAppVersion()
       .then((res) => {
@@ -441,7 +449,7 @@ export default function App() {
             platform: Platform.OS,
             role: userProfile?.role || 'jamaah',
             city: currentCity?.name || 'Jakarta',
-            app_version: '1.0.8',
+            app_version: '1.0.9',
           },
           userProfile?.token || null
         )
